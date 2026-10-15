@@ -5,15 +5,32 @@ import { rotasEventos } from './rotas/eventos';
 import { rotasConsultas } from './rotas/consultas';
 import { especificacaoSwagger } from './swagger';
 
+import path from 'path';
+
 export const app = express();
 
 app.use(express.json());
+
+// CORS para consultas web
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
 
 app.use((req, res, next) => {
   const agora = new Date().toISOString();
   console.log(`[${agora}] ${req.method} ${req.url}`);
   next();
 });
+
+// Arquivos estaticos do Portal Publico
+app.use(express.static(path.resolve(__dirname, '../../portal')));
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(especificacaoSwagger));
 app.get('/docs', (req, res) => res.redirect('/api-docs'));

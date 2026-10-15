@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portal de Transparência — Lista de Espera de Transplantes (SNT)</title>
+  <meta name="description"
+    content="Consulta pública e individualizada de movimentações e posição na lista de espera do Sistema Nacional de Transplantes via Hyperledger Fabric">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- Topbar Institucional -->
+  <header class="topbar">
+    <div class="container topbar-content">
+      <div class="brand">
+        <div class="brand-badge">SNT</div>
+        <div class="brand-text">
+          <h1>Sistema Nacional de Transplantes</h1>
+          <p>Portal da Transparência — Acompanhamento e Auditoria da Lista de Espera</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="node-status" id="node-status">
+          <span class="status-dot"></span>
+          <span id="node-status-text">Verificando API...</span>
+        </div>
+        <a href="/api-docs" target="_blank" class="btn btn-outline btn-sm">Documentação API</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navegação por Abas -->
+  <nav class="nav-tabs-container">
+    <div class="container">
+      <div class="tabs">
+        <button class="tab-button active" id="tab-btn-individual" onclick="trocarAba('individual')">
+          Consulta Individual do Paciente
+        </button>
+        <button class="tab-button" id="tab-btn-geral" onclick="trocarAba('geral')">
+          Consulta da Fila Geral por Data
+        </button>
+        <button class="tab-button" id="tab-btn-pseudonimo" onclick="trocarAba('pseudonimo')">
+          Gerador de Pseudônimo (LGPD)
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Conteúdo Principal -->
+  <main class="container main-content">
+
+    <!-- ================================================================= -->
+    <!-- ABA 1: CONSULTA INDIVIDUAL (Wireframe da Figura 3 do TCC)         -->
+    <!-- ================================================================= -->
+    <section id="aba-individual" class="view-panel active">
+
+      <div class="panel-header">
+        <div>
+          <h2>Acompanhamento Temporal do Paciente</h2>
+          <p class="subtitle">Informe o pseudônimo criptográfico do paciente e a data de corte para auditar o histórico
+            de eventos e a posição na lista.</p>
+        </div>
+      </div>
+
+      <!-- Barra de Exemplos Rápidos para Demonstração -->
+      <div class="card demo-card">
+        <div class="demo-card-header">
+          <span class="badge-tag">Cenários da Simulação (TCC 1 - Seção 4.4)</span>
+          <span class="demo-card-tip">Clique em um cenário para preencher automaticamente:</span>
+        </div>
+        <div class="demo-buttons">
+          <button type="button" class="btn btn-chip" onclick="preencherExemplo('C1_1')">
+            <strong>Cenário 1:</strong>
+            <span>Inclusão Ativa (Pac. 1)</span>
+          </button>
+          <button type="button" class="btn btn-chip" onclick="preencherExemplo('C2_1')">
+            <strong>Cenário 2:</strong>
+            <span>Suspensão e Reativação (Pac. 9)</span>
+          </button>
+          <button type="button" class="btn btn-chip" onclick="preencherExemplo('C3_1')">
+            <strong>Cenário 3:</strong>
+            <span>Mudança de Posição (Pac. 17)</span>
+          </button>
+          <button type="button" class="btn btn-chip" onclick="preencherExemplo('C4_1')">
+            <strong>Cenário 4:</strong>
+            <span>Remoção por Transplante (Pac. 25)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Formulário de Consulta -->
+      <form id="form-consulta-individual" class="card search-card" onsubmit="consultarPaciente(event)">
+        <div class="form-row">
+          <div class="form-group form-group-grow">
+            <label for="input-pseudonimo">
+              Identificador Criptográfico do Paciente (Pseudônimo SHA-256)
+            </label>
+            <input type="text" id="input-pseudonimo" name="pseudonimo" class="form-control font-mono"
+              placeholder="Ex: 7f3a91c4e2b0a1d4f8b2c9e7a6d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5" required>
+          </div>
+          <div class="form-group form-group-date">
+            <label for="input-data-limite">
+              Data de Referência (Corte Temporal)
+            </label>
+            <input type="date" id="input-data-limite" name="dataLimite" class="form-control">
+          </div>
+          <div class="form-group form-group-submit">
+            <button type="submit" id="btn-consultar-individual" class="btn btn-primary btn-action">
+              Consultar Histórico
+            </button>
+          </div>
+        </div>
+        <div class="form-hint-row">
+          <span class="form-hint">Deixe em branco para consultar até o momento presente.</span>
+        </div>
+      </form>
+
+      <!-- Mensagem de Carregamento -->
+      <div id="loading-individual" class="loading-state hidden">
+        <div class="spinner"></div>
+        <p>Buscando histórico na camada de Event Sourcing...</p>
+      </div>
+
+      <!-- Mensagem de Erro -->
+      <div id="erro-individual" class="alert alert-danger hidden">
+        <span id="erro-individual-texto"></span>
+      </div>
+
+      <!-- Resultados da Consulta Individual -->
+      <div id="resultado-individual" class="hidden">
+
+        <!-- Cartão de Status Consolidado na Data -->
+        <div class="card status-summary-card">
+          <div class="status-header">
+            <div>
+              <span class="status-label">Status do Paciente na Data Selecionada</span>
+              <div class="status-badge-container">
+                <span id="res-status-badge" class="badge badge-lg">ATIVO</span>
+                <span id="res-posicao-info" class="posicao-text">Posição: <strong>-</strong></span>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="status-label">Data de Corte Auditada</span>
+              <div id="res-data-corte" class="date-highlight">Atualidade</div>
+            </div>
+          </div>
+          <div class="status-meta">
+            <div class="meta-item">
+              <span class="meta-label">Pseudônimo:</span>
+              <code id="res-pseudonimo" class="font-mono"></code>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Total de Eventos Registrados:</span>
+              <strong id="res-total-eventos">0</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabela de Movimentações (Conforme Wireframe da Figura 3) -->
+        <div class="card table-card">
+          <div class="table-card-header">
+            <h3>Linha do Tempo de Movimentações no Ledger</h3>
+            <span class="table-subtitle">Registros imutáveis gravados com carimbos de tempo e assinaturas das
+              CETs</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table" id="tabela-eventos">
+              <thead>
+                <tr>
+                  <th style="width: 60px;">Seq</th>
+                  <th style="width: 170px;">Data / Hora (UTC)</th>
+                  <th style="width: 160px;">Tipo de Evento</th>
+                  <th style="width: 110px;">CET</th>
+                  <th>Detalhes</th>
+                  <th style="width: 240px;">Hash de Validação (txId)</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-eventos">
+                <!-- Inserido dinamicamente via JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- ABA 2: CONSULTA DA FILA GERAL POR DATA                            -->
+    <!-- ================================================================= -->
+    <section id="aba-geral" class="view-panel">
+
+      <div class="panel-header">
+        <div>
+          <h2>Reconstrução da Lista de Espera por Data</h2>
+          <p class="subtitle">Audite o estado global da fila de transplantes em qualquer data histórica retroativa.</p>
+        </div>
+      </div>
+
+      <!-- Formulário de Consulta da Lista -->
+      <form id="form-consulta-geral" class="card search-card" onsubmit="consultarFilaGeral(event)">
+        <div class="form-row">
+          <div class="form-group form-group-grow">
+            <label for="input-data-fila">
+              Data de Consulta da Lista de Espera
+            </label>
+            <input type="date" id="input-data-fila" name="dataFila" class="form-control" value="2026-03-15" required>
+          </div>
+          <div class="form-group form-group-submit">
+            <button type="submit" id="btn-consultar-geral" class="btn btn-primary btn-action">
+              Reconstruir Lista
+            </button>
+          </div>
+        </div>
+        <div class="form-hint-row">
+          <span class="form-hint">Exemplos do simulador: 2026-01-20 (início), 2026-03-15 (meio), 2026-05-30
+            (final).</span>
+        </div>
+      </form>
+
+      <!-- Mensagem de Carregamento -->
+      <div id="loading-geral" class="loading-state hidden">
+        <div class="spinner"></div>
+        <p>Reconstruindo lista de espera a partir dos eventos...</p>
+      </div>
+
+      <!-- Mensagem de Erro -->
+      <div id="erro-geral" class="alert alert-danger hidden">
+        <span id="erro-geral-texto"></span>
+      </div>
+
+      <!-- Resultados da Lista Geral -->
+      <div id="resultado-geral" class="hidden">
+
+        <!-- Métricas da Lista -->
+        <div class="metrics-grid">
+          <div class="card metric-card">
+            <span class="metric-label">Data da Fila</span>
+            <span id="metric-data" class="metric-value">-</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Total de Pacientes</span>
+            <span id="metric-total" class="metric-value">0</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Pacientes Ativos</span>
+            <span id="metric-ativos" class="metric-value text-success">0</span>
+          </div>
+          <div class="card metric-card">
+            <span class="metric-label">Suspensos Temporários</span>
+            <span id="metric-suspensos" class="metric-value text-warning">0</span>
+          </div>
+        </div>
+
+        <!-- Tabela da Lista Reconstruída -->
+        <div class="card table-card">
+          <div class="table-card-header">
+            <h3>Lista de Espera na Data</h3>
+            <span class="table-subtitle">Pacientes identificados exclusivamente por pseudônimos, garantindo a
+              privacidade e conformidade com a LGPD</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table" id="tabela-fila">
+              <thead>
+                <tr>
+                  <th style="width: 80px;">Posição</th>
+                  <th>Pseudônimo do Paciente</th>
+                  <th style="width: 140px;">Status</th>
+                  <th style="width: 200px;">Última Atualização</th>
+                  <th style="width: 130px;">Ação</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-fila">
+                <!-- Inserido dinamicamente via JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </section>
+
+    <!-- ================================================================= -->
+    <!-- ABA 3: GERADOR DE PSEUDÔNIMO (LGPD)                               -->
+    <!-- ================================================================= -->
+    <section id="aba-pseudonimo" class="view-panel">
+
+      <div class="panel-header">
+        <div>
+          <h2>Calculador de Pseudônimo Criptográfico (LGPD)</h2>
+          <p class="subtitle">Demonstração de como os identificadores reais (RGCT / CPF) são convertidos em pseudônimos
+            irreversíveis via HMAC-SHA256 antes de atingir a rede blockchain.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <form id="form-pseudonimo" onsubmit="gerarPseudonimoManual(event)">
+          <div class="form-group mb-4">
+            <label for="input-identificador-real">Identificador Real do Paciente (RGCT ou ID interno SNT):</label>
+            <input type="text" id="input-identificador-real" class="form-control" value="PACIENTE-SIM-C1-1" required>
+          </div>
+          <div class="form-group mb-4">
+            <label for="input-segredo">Chave Criptográfica / Segredo (HMAC):</label>
+            <input type="text" id="input-segredo" class="form-control font-mono"
+              value="segredo-criptografico-snt-tcc-2026" required>
+            <span class="form-hint">No ambiente institucional do SNT, esta chave permanece isolada em módulo HSM de
+              segurança.</span>
+          </div>
+          <button type="submit" class="btn btn-primary">Calcular Pseudônimo</button>
+        </form>
+
+        <div id="resultado-pseudonimo-box" class="pseudonimo-box mt-4 hidden">
+          <label>Pseudônimo Criptográfico Gerado (SHA-256):</label>
+          <div class="copy-box">
+            <code id="pseudonimo-gerado-texto" class="font-mono"></code>
+            <button type="button" class="btn btn-sm btn-outline" onclick="copiarPseudonimo()">Copiar</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="usarNaConsulta()">Usar na Consulta</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Explicação de Conformidade com a LGPD -->
+      <div class="card mt-4 info-card">
+        <h3>Princípio de Privacidade e Descentralização</h3>
+        <p>Em conformidade com a <strong>Lei Geral de Proteção de Dados (Lei nº 13.709/2018)</strong>, nenhum dado
+          sensível de identificação do receptor (nome, filiação, CPF ou prontuário) é enviado à rede Hyperledger Fabric.
+        </p>
+        <p>A correspondência entre o identificador real e o pseudônimo existe exclusivamente dentro dos servidores
+          seguros das Centrais Estaduais de Transplantes e do SNT, permitindo auditoria matemática sem risco de
+          vazamento de dados biomédicos.</p>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Rodapé Institucional -->
+  <footer class="footer">
+    <div class="container footer-content">
+      <p>Trabalho de Conclusão de Curso (TCC 2) — <strong>CEFET/RJ Campus Nova Friburgo</strong></p>
+      <p>Desenvolvedores: <strong>Kevin Perrout</strong> & <strong>Vinicius Maçulo</strong></p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
