@@ -1,0 +1,27 @@
+{
+  "name": "api-snt-fabric",
+  "version": "1.0.0",
+  "description": "API REST para integracao do SNT com Hyperledger Fabric - TCC 2",
+  "main": "dist/servidor.js",
+  "scripts": {
+    "dev": "tsx watch src/servidor.ts",
+    "build": "tsc",
+    "start": "node dist/servidor.js",
+    "test": "tsx --test src/validacao.test.ts",
+    "test:rotas": "node testar-rotas.js"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.12.0",
+    "@hyperledger/fabric-gateway": "^1.7.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.17.0",
+    "@types/swagger-ui-express": "^4.1.8",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0"
+  }
+}
