@@ -146,7 +146,7 @@ A especificação completa está documentada em `docs/contrato.md` e no Swagger 
 
 ## Autores
 
-- **Kevin Perrout** — [GitHub](https://github.com/kevinperrout)
-- **Vinicius Maçulo** — [GitHub](https://github.com/viniciusmaculo)
-- **Instituição:** CEFET/RJ — Campus Nova Friburgo
+- [**Kevin Perrout**](https://github.com/kevinperrout)
+- [**Vinicius Maçulo**](https://github.com/viniciusmaculo)
+- **Instituição:** CEFET/RJ - Campus Nova Friburgo
 - **Curso:** Bacharelado em Sistemas de Informação
