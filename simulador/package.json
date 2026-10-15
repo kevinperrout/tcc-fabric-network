@@ -1,0 +1,19 @@
+{
+  "name": "simulador-snt",
+  "version": "1.0.0",
+  "description": "Simulador de movimentacoes do SNT para a API Hyperledger Fabric - TCC 2",
+  "main": "dist/executar.js",
+  "scripts": {
+    "start": "tsx src/executar.ts",
+    "test": "tsx --test src/cenarios.test.ts",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.0"
+  }
+}
