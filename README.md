@@ -73,14 +73,64 @@ tcc-fabric-network/
 
 ## Requisitos de Ambiente
 
-- **Linux / WSL 2** (Ubuntu 24.04 LTS)
-- **Docker e Docker Compose**
+- **Linux / WSL 2** (Ubuntu 22.04 / 24.04 LTS ou Debian 12)
+- **Docker e Docker Compose** (instalados automaticamente via `setup.sh`)
 - **Node.js** (v20+ LTS) e **npm**
 - **Hyperledger Fabric** v2.5.16 LTS e **Fabric CA** v1.5.15
 
 ---
 
-## Executando os Serviços
+## Instalação Rápida no Servidor (`setup.sh`)
+
+Para configurar um servidor Linux do zero (incluindo tratamento de proxies de rede, instalação do Docker, Node.js 20 LTS, arquivos `.env` e compilação dos contêineres):
+
+```bash
+# Executar o script de provisionamento:
+chmod +x setup.sh
+./setup.sh
+
+# Ou provisionar e já iniciar a API e o Portal web imediatamente:
+./setup.sh --start
+```
+
+### O que o `setup.sh` executa:
+1. **Pacotes essenciais:** Atualiza o repositório do sistema e instala `curl`, `git`, `jq`, `ca-certificates`, `gnupg` e `build-essential`.
+2. **Tratamento de Proxy:** Detecta proxies de rede (comuns em redes acadêmicas e corporativas) e ajusta `NO_PROXY` para evitar bloqueios nas comunicações locais e contêineres Docker.
+3. **Docker Engine e Plugin Compose:** Configura o repositório oficial da Docker e instala a versão estável mais recente.
+4. **Permissões de Usuário:** Adiciona o usuário atual ao grupo `docker` (dispensando o uso contínuo de `sudo`).
+5. **Node.js 20 LTS:** Instala o Node.js e npm via NodeSource caso ainda não estejam presentes.
+6. **Configuração de Ambiente:** Cria os arquivos `.env` em `api/` e `simulador/` a partir dos arquivos `.env.exemplo`.
+7. **Build dos Contêineres:** Compila as imagens Docker da API REST (com o Portal embutido) e do Simulador.
+
+> **Dica:** Se o servidor também for hospedar a rede Fabric (nós peers e orderer da Pessoa A), passe o parâmetro `./setup.sh --fabric` para baixar adicionalmente os binários do Fabric 2.5.16 e as imagens oficiais.
+
+---
+
+## Executando com Docker Compose
+
+Após a instalação (ou no dia a dia da aplicação):
+
+```bash
+# 1. Subir a API REST e o Portal Web em segundo plano
+docker compose up -d api
+
+# 2. Executar a simulação de 100 eventos do SNT contra a API
+docker compose run --rm simulador
+
+# 3. Acompanhar os logs da API em tempo real
+docker compose logs -f api
+
+# 4. Parar todos os serviços
+docker compose down
+```
+
+* **Portal Público:** `http://localhost:3000/`
+* **Swagger UI (Documentação OpenAPI):** `http://localhost:3000/api-docs`
+* **Health Check:** `http://localhost:3000/health`
+
+---
+
+## Executando Localmente (Sem Docker)
 
 ### 1. API REST
 
