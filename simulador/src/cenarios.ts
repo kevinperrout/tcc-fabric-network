@@ -39,7 +39,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
 
   // =========================================================================
   // CENÁRIO 1: Inclusão simples (8 pacientes -> 8 eventos)
-  // Pacientes incluídos na fila que permanecem aguardando.
+  // Pacientes incluídos na fila que permanecem aguardando nas posições 15 a 22.
   // =========================================================================
   for (let i = 1; i <= 8; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
@@ -53,13 +53,13 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
       cet,
       dataOcorrencia: dataInclusao,
       sequencia: 1,
-      posicao: 10 + i,
+      posicao: 14 + i, // posicoes 15 a 22 (ativas sem empates)
     });
   }
 
   // =========================================================================
   // CENÁRIO 2: Suspensão e Reativação (6 pacientes -> 18 eventos)
-  // Paciente entra -> e suspenso por quadro clinico temporario -> reativado
+  // Paciente entra nas posicoes 9 a 14 -> e suspenso por quadro clinico temporario -> reativado
   // =========================================================================
   for (let i = 1; i <= 6; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
@@ -76,7 +76,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
         cet,
         dataOcorrencia: dataInclusao,
         sequencia: 1,
-        posicao: 8 + i,
+        posicao: 8 + i, // posicoes 9 a 14
       },
       {
         idEventoOrigem: '',
@@ -99,8 +99,8 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
 
   // =========================================================================
   // CENÁRIO 3: Mudanças de Posição (8 pacientes -> 36 eventos)
-  // 4 pacientes com 4 eventos (Inclusao + 3 mudancas) = 16 eventos
-  // 4 pacientes com 5 eventos (Inclusao + 4 mudancas) = 20 eventos
+  // 4 pacientes C3A (3 mudancas, terminando em 5, 6, 7, 8) = 16 eventos
+  // 4 pacientes C3B (4 mudancas, terminando no topo: 1, 2, 3, 4) = 20 eventos
   // =========================================================================
   for (let i = 1; i <= 4; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
@@ -111,10 +111,10 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
     const d4 = adicionarDias(d3, 14);
 
     todosEventos.push(
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1, posicao: 7 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d2, sequencia: 2, posicao: 6 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d3, sequencia: 3, posicao: 4 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d4, sequencia: 4, posicao: 2 }
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1, posicao: 13 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d2, sequencia: 2, posicao: 10 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d3, sequencia: 3, posicao: 7 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d4, sequencia: 4, posicao: 4 + i } // 5, 6, 7, 8
     );
   }
 
@@ -128,11 +128,11 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
     const d5 = adicionarDias(d4, 15);
 
     todosEventos.push(
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1, posicao: 9 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d2, sequencia: 2, posicao: 8 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d3, sequencia: 3, posicao: 5 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d4, sequencia: 4, posicao: 3 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d5, sequencia: 5, posicao: 1 }
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1, posicao: 8 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d2, sequencia: 2, posicao: 6 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d3, sequencia: 3, posicao: 4 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d4, sequencia: 4, posicao: 2 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d5, sequencia: 5, posicao: i } // 1, 2, 3, 4
     );
   }
 
@@ -152,9 +152,9 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
     const motivo = i === 1 ? 'transplante' : 'obito';
 
     todosEventos.push(
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1, posicao: 4 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d2, sequencia: 2, posicao: 2 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d3, sequencia: 3, posicao: 1 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1, posicao: 2 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d2, sequencia: 2, posicao: 1 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d3, sequencia: 3, posicao: i },
       { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REMOCAO', cet, dataOcorrencia: d4, sequencia: 4, motivo }
     );
   }
@@ -170,8 +170,8 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
     const motivo = i % 2 === 1 ? 'transplante' : 'obito';
 
     todosEventos.push(
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1, posicao: 6 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d2, sequencia: 2, posicao: 3 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1, posicao: 5 + i },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'MUDANCA_POSICAO', cet, dataOcorrencia: d2, sequencia: 2, posicao: 2 + i },
       { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, dataOcorrencia: d3, sequencia: 3 },
       { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, dataOcorrencia: d4, sequencia: 4 },
       { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REMOCAO', cet, dataOcorrencia: d5, sequencia: 5, motivo }

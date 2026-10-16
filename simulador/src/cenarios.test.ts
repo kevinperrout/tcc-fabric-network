@@ -78,3 +78,32 @@ test('deve gerar exatamente 100 eventos coerentes', () => {
     }
   }
 });
+
+test('todos os 22 pacientes ativos devem ter posicoes finais unicas de 1 a 22 sem empates', () => {
+  const segredo = 'segredo-teste-123';
+  const eventos = gerar100EventosCoerentes(segredo);
+
+  const posicoesFinais = new Map<string, number>();
+  const removidos = new Set<string>();
+
+  for (const e of eventos) {
+    if (e.tipo === 'REMOCAO') {
+      removidos.add(e.paciente);
+      posicoesFinais.delete(e.paciente);
+    } else if (e.posicao) {
+      posicoesFinais.set(e.paciente, e.posicao);
+    }
+  }
+
+  assert.equal(removidos.size, 8, 'Devem haver exatamente 8 pacientes removidos');
+  assert.equal(posicoesFinais.size, 22, 'Devem haver exatamente 22 pacientes ativos na fila');
+
+  const valoresPosicoes = Array.from(posicoesFinais.values()).sort((a, b) => a - b);
+  const esperado = Array.from({ length: 22 }, (_, i) => i + 1);
+
+  assert.deepEqual(
+    valoresPosicoes,
+    esperado,
+    'As posicoes finais dos pacientes ativos devem ser exatamente de 1 a 22 sem empates'
+  );
+});

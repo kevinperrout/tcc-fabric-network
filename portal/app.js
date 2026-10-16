@@ -14,17 +14,17 @@ const EXEMPLOS_SIMULACAO = {
   C1_1: {
     pseudonimo: 'ddf53d50fbf26bc8584d5075b6ae9ec12093d0e6f43462f17eb82fd8511dc9ec',
     dataSugerida: '2026-03-01',
-    descricao: 'Cenário 1: Inclusão simples ativa (Posição 11)'
+    descricao: 'Cenário 1: Inclusão simples ativa (Posição 15)'
   },
   C2_1: {
     pseudonimo: '54c370ada040f4f1a983623cd7dc2a93d5fab4367d5ee9a69ae0eb49c75132ff',
     dataSugerida: '2026-03-15',
-    descricao: 'Cenário 2: Suspensão em 2026-03-05 e Reativação em 2026-03-25'
+    descricao: 'Cenário 2: Suspensão e Reativação clínica (Posição 9)'
   },
   C3_1: {
     pseudonimo: '5cd37c1279f7a037886291541405105b07131915dd1fc96f13e7a6a86b14ec25',
     dataSugerida: '2026-04-01',
-    descricao: 'Cenário 3: Mudança de posição clínica de 17 para 14'
+    descricao: 'Cenário 3: Evolução na fila por critérios clínicos (Posição 14 até 5)'
   },
   C4_1: {
     pseudonimo: '5263b887ff447b437a1988c7690b4e1123dcee58893d580dc218d3cd4fd0bf1d',
