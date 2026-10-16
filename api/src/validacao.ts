@@ -64,7 +64,7 @@ export function validarEvento(evento: any): string[] {
     isNaN(Date.parse(evento.dataOcorrencia))
   ) {
     problemas.push(
-      'dataOcorrencia deve estar no formato ISO 8601 em UTC terminando com Z (ex: 2026-03-15T13:42:00Z)'
+      'dataOcorrencia deve estar no formato ISO 8601 em UTC terminando com Z (ex: 2026-03-15T13:42:00.000Z)'
     );
   }
 

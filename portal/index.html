@@ -313,8 +313,10 @@
             <label for="input-segredo">Chave Criptográfica / Segredo (HMAC):</label>
             <input type="text" id="input-segredo" class="form-control font-mono"
               value="segredo-criptografico-snt-tcc-2026" required>
-            <span class="form-hint">No ambiente institucional do SNT, esta chave permanece isolada em módulo HSM de
-              segurança.</span>
+            <span class="form-hint"><strong>Nota de Demonstração:</strong> Em um ambiente de produção real, este segredo
+              permanece estritamente custodiado pelo SNT em módulos de segurança em hardware (HSM). O paciente nunca
+              manipula chaves e recebe seu pseudônimo diretamente da CET em seu comprovante de inscrição. O campo é
+              visível nesta tela apenas para permitir a validação matemática interativa pela banca examinadora.</span>
           </div>
           <button type="submit" class="btn btn-primary">Calcular Pseudônimo</button>
         </form>
@@ -331,13 +333,16 @@
 
       <!-- Explicação de Conformidade com a LGPD -->
       <div class="card mt-4 info-card">
-        <h3>Princípio de Privacidade e Descentralização</h3>
+        <h3>Princípio de Privacidade e Descentralização (LGPD)</h3>
         <p>Em conformidade com a <strong>Lei Geral de Proteção de Dados (Lei nº 13.709/2018)</strong>, nenhum dado
           sensível de identificação do receptor (nome, filiação, CPF ou prontuário) é enviado à rede Hyperledger Fabric.
         </p>
         <p>A correspondência entre o identificador real e o pseudônimo existe exclusivamente dentro dos servidores
           seguros das Centrais Estaduais de Transplantes e do SNT, permitindo auditoria matemática sem risco de
           vazamento de dados biomédicos.</p>
+        <p><strong>Custódia do Segredo Criptográfico:</strong> Na prática institucional, o cidadão não precisa nem deve
+          conhecer a chave de pseudonimização. O SNT é o único custodiante da chave mestra, e a CET entrega o pseudônimo
+          definitivo impresso ou disponibilizado no aplicativo do paciente no momento da inclusão oficial.</p>
       </div>
 
     </section>

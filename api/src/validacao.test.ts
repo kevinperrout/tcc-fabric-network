@@ -85,3 +85,11 @@ test('FabricFalso deve recusar evento se CET do token for diferente da CET do ev
     (err: any) => err.codigo === 'CET_NAO_AUTORIZADA'
   );
 });
+
+test('normalizacao de dataOcorrencia deve produzir formato canonico ISO 8601 com milissegundos', () => {
+  const dataSemMs = '2026-03-15T10:00:00Z';
+  const normalizada = new Date(dataSemMs).toISOString();
+  assert.equal(normalizada, '2026-03-15T10:00:00.000Z');
+  assert.equal(normalizada.length, 24);
+  assert.ok(normalizada.endsWith('.000Z'));
+});

@@ -41,7 +41,12 @@ rotasEventos.post('/eventos', async (req: Request, res: Response): Promise<void>
     return;
   }
 
-  const evento = req.body;
+  // Normaliza dataOcorrencia para o padrao canonico ISO 8601 UTC com milissegundos (.sssZ)
+  // garantindo ordenacao deterministica em consultas ricas de texto no CouchDB (Contrato v1.1)
+  const evento = {
+    ...req.body,
+    dataOcorrencia: new Date(req.body.dataOcorrencia).toISOString(),
+  };
 
   try {
     // 3. Gravacao no ledger (usa o chaincode falso na Fase 1 ou o Fabric real na Fase 2)
