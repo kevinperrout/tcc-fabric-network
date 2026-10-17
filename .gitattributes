@@ -1,0 +1,3 @@
+# Scripts sempre com fim de linha do Linux (LF), mesmo se editados no Windows.
+# Sem isso, o bash do servidor pode falhar com "bad interpreter" ou "\r: command not found".
+*.sh text eol=lf
