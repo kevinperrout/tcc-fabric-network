@@ -2,6 +2,8 @@
  * Portal de Transparência e Auditoria da Fila de Transplantes (SNT)
  * Camada de Event Sourcing & Hyperledger Fabric 2.5 LTS
  * TCC 2 — CEFET/RJ Campus Nova Friburgo
+ * Autores: Kevin Perrout & Vinicius Maçulo
+ * Versão: 1.2 (Posição Derivada por Tempo de Espera & Fallback HMAC Puro)
  */
 
 // Define URL base da API
@@ -9,27 +11,27 @@ const API_URL = (window.location.port === '3000')
   ? window.location.origin 
   : 'http://localhost:3000';
 
-// Exemplos pré-configurados do Simulador (Cenários da Seção 4.4 do TCC 1)
+// Exemplos pré-configurados do Simulador (Cenários v1.2 da Seção 4.4 do TCC)
 const EXEMPLOS_SIMULACAO = {
   C1_1: {
     pseudonimo: 'ddf53d50fbf26bc8584d5075b6ae9ec12093d0e6f43462f17eb82fd8511dc9ec',
     dataSugerida: '2026-03-01',
-    descricao: 'Cenário 1: Inclusão simples ativa (Posição 15)'
+    descricao: 'Cenário 1: Inclusão simples ativa (PACIENTE-SIM-C1-1)'
   },
   C2_1: {
     pseudonimo: '54c370ada040f4f1a983623cd7dc2a93d5fab4367d5ee9a69ae0eb49c75132ff',
     dataSugerida: '2026-03-15',
-    descricao: 'Cenário 2: Suspensão e Reativação clínica (Posição 9)'
+    descricao: 'Cenário 2: Suspensão e Reativação clínica (PACIENTE-SIM-C2-1)'
   },
-  C3_1: {
-    pseudonimo: '5cd37c1279f7a037886291541405105b07131915dd1fc96f13e7a6a86b14ec25',
+  C3A_1: {
+    pseudonimo: 'f94bc29e2d0c258d13f51280204c27b3a4be6f7393bfaa265921f6290be81a83',
     dataSugerida: '2026-04-01',
-    descricao: 'Cenário 3: Evolução na fila por critérios clínicos (Posição 14 até 5)'
+    descricao: 'Cenário 3: Acompanhamento prolongado com reavaliações (PACIENTE-SIM-C3A-1)'
   },
-  C4_1: {
-    pseudonimo: '5263b887ff447b437a1988c7690b4e1123dcee58893d580dc218d3cd4fd0bf1d',
+  C4A_1: {
+    pseudonimo: '104f3929e8b7fbc4c56a1e9747c0323444a85f92b41c035852a967dedaaa3b8b',
     dataSugerida: '2026-05-15',
-    descricao: 'Cenário 4: Remoção definitiva por transplante bem-sucedido'
+    descricao: 'Cenário 4: Remoção definitiva por transplante (PACIENTE-SIM-C4A-1)'
   }
 };
 
@@ -38,8 +40,6 @@ const EXEMPLOS_SIMULACAO = {
 // ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
   verificarStatusApi();
-  // Configura data máxima permitida para o ano do TCC (2026)
-  const hoje = new Date().toISOString().split('T')[0];
   const inputDataLimite = document.getElementById('input-data-limite');
   if (inputDataLimite) inputDataLimite.value = '2026-04-01';
 });
@@ -56,7 +56,7 @@ async function verificarStatusApi() {
       const dados = await res.json();
       statusDot.className = 'status-dot online';
       const modoDesc = dados.modo === 'CHAINCODE_FALSO_MEMORIA' 
-        ? 'API Online (Modo Simulação)' 
+        ? 'API Online (Modo Simulação v1.2)' 
         : 'API Online (Fabric Real)';
       statusText.textContent = modoDesc;
     } else {
@@ -72,12 +72,10 @@ async function verificarStatusApi() {
 // Navegação por Abas
 // ============================================================================
 function trocarAba(nomeAba) {
-  // Atualiza botões
   document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
   const btnAtivo = document.getElementById(`tab-btn-${nomeAba}`);
   if (btnAtivo) btnAtivo.classList.add('active');
 
-  // Atualiza painéis
   document.querySelectorAll('.view-panel').forEach(panel => panel.classList.remove('active'));
   const painelAtivo = document.getElementById(`aba-${nomeAba}`);
   if (painelAtivo) painelAtivo.classList.add('active');
@@ -92,8 +90,6 @@ function preencherExemplo(chave) {
 
   document.getElementById('input-pseudonimo').value = ex.pseudonimo;
   document.getElementById('input-data-limite').value = ex.dataSugerida;
-
-  // Dispara a consulta automaticamente
   consultarPaciente();
 }
 
@@ -139,6 +135,7 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
   const posicaoInfo = document.getElementById('res-posicao-info');
   const dataCorte = document.getElementById('res-data-corte');
   const pseudonimoText = document.getElementById('res-pseudonimo');
+  const tempoLista = document.getElementById('res-tempo-lista');
   const totalEventos = document.getElementById('res-total-eventos');
   const tbody = document.getElementById('tbody-eventos');
 
@@ -153,19 +150,21 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
     statusBadge.classList.add('badge-removido');
   }
 
-  // Atualiza posição
-  if (dados.posicaoNaData) {
-    posicaoInfo.innerHTML = `Posição na fila: <strong>${dados.posicaoNaData}º lugar</strong>`;
-  } else if (dados.statusNaData === 'REMOVIDO') {
-    posicaoInfo.innerHTML = `<em>Paciente removido da fila</em>`;
+  // Atualiza posição calculada por tempo de espera (Regra v1.2)
+  if (dados.statusNaData === 'ATIVO' && dados.posicaoNaData) {
+    posicaoInfo.innerHTML = `Posição por tempo de espera: <strong>${dados.posicaoNaData}º lugar</strong>`;
   } else if (dados.statusNaData === 'SUSPENSO') {
-    posicaoInfo.innerHTML = `<em>Aguardando reativação (posição congelada)</em>`;
+    posicaoInfo.innerHTML = `<em>Aguardando reativação (sem posição na fila)</em>`;
+  } else if (dados.statusNaData === 'REMOVIDO') {
+    const motivoTexto = dados.motivoRemocao ? ` por ${dados.motivoRemocao}` : '';
+    posicaoInfo.innerHTML = `<em>Removido da fila${motivoTexto}</em>`;
   } else {
     posicaoInfo.innerHTML = `Posição: <strong>-</strong>`;
   }
 
   dataCorte.textContent = dataLimite ? formatarDataSimples(dataLimite) : 'Momento Atual';
   pseudonimoText.textContent = dados.paciente;
+  tempoLista.textContent = calcularTempoEmLista(dados.dataInclusao, dataLimite);
   totalEventos.textContent = dados.eventos ? dados.eventos.length : 0;
 
   // Renderiza a tabela de eventos (linha do tempo)
@@ -179,15 +178,16 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
       let badgeTipoClass = 'badge-ativo';
       if (evt.tipo === 'SUSPENSAO') badgeTipoClass = 'badge-suspenso';
       if (evt.tipo === 'REMOCAO') badgeTipoClass = 'badge-removido';
-      if (evt.tipo === 'MUDANCA_POSICAO') badgeTipoClass = 'badge-cet';
 
       let detalhesTexto = '-';
-      if (evt.tipo === 'MUDANCA_POSICAO' && evt.posicao) {
-        detalhesTexto = `Nova posição: ${evt.posicao}º`;
-      } else if (evt.tipo === 'REMOCAO' && evt.motivo) {
-        detalhesTexto = `Motivo: ${evt.motivo}`;
-      } else if (evt.tipo === 'INCLUSAO' && evt.posicao) {
-        detalhesTexto = `Posição inicial: ${evt.posicao}º`;
+      if (evt.tipo === 'INCLUSAO') {
+        detalhesTexto = 'Inscrição na lista (início do tempo de espera)';
+      } else if (evt.tipo === 'SUSPENSAO') {
+        detalhesTexto = 'Suspensão temporária por condição clínica';
+      } else if (evt.tipo === 'REATIVACAO') {
+        detalhesTexto = 'Reativação clínica (retoma contagem de espera)';
+      } else if (evt.tipo === 'REMOCAO') {
+        detalhesTexto = `Remoção definitiva (${evt.motivo || 'concluído'})`;
       }
 
       const txAbrev = evt.txId ? evt.txId.substring(0, 20) + '...' : '-';
@@ -248,36 +248,52 @@ async function consultarFilaGeral(event) {
 }
 
 function renderizarFilaGeral(dados) {
-  document.getElementById('metric-data').textContent = formatarDataSimples(dados.data);
+  // Corrige os campos vindos do Contrato v1.2: usa dados.dataConsulta
+  const dataRef = dados.dataConsulta || dados.data || '';
+  document.getElementById('metric-data').textContent = formatarDataSimples(dataRef);
   document.getElementById('metric-total').textContent = dados.totalPacientes || 0;
 
   let ativos = 0;
   let suspensos = 0;
+  let removidos = 0;
 
   const tbody = document.getElementById('tbody-fila');
   tbody.innerHTML = '';
 
   if (!dados.pacientes || dados.pacientes.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="5" class="text-center" style="padding: 2rem;">Nenhum paciente registrado na lista nesta data.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding: 2rem;">Nenhum paciente registrado na lista nesta data.</td></tr>`;
   } else {
     dados.pacientes.forEach(p => {
-      if (p.status === 'ATIVO') ativos++;
-      if (p.status === 'SUSPENSO') suspensos++;
+      let badgeClass = 'badge-ativo';
+      if (p.status === 'ATIVO') {
+        ativos++;
+        badgeClass = 'badge-ativo';
+      } else if (p.status === 'SUSPENSO') {
+        suspensos++;
+        badgeClass = 'badge-suspenso';
+      } else if (p.status === 'REMOVIDO') {
+        removidos++;
+        badgeClass = 'badge-removido';
+      }
+
+      const posFormatada = (p.status === 'ATIVO' && p.posicao) ? `${p.posicao}º` : '-';
+      const tempoEspera = calcularTempoEmLista(p.dataInclusao, dataRef);
+      const pseudonimoCurto = p.paciente.substring(0, 24) + '...';
+      const statusDesc = p.status === 'REMOVIDO' && p.motivoRemocao 
+        ? `${p.status} (${p.motivoRemocao})` 
+        : p.status;
 
       const tr = document.createElement('tr');
-      const badgeClass = p.status === 'ATIVO' ? 'badge-ativo' : 'badge-suspenso';
-      const posFormatada = p.posicao ? `${p.posicao}º` : '-';
-      const pseudonimoCurto = p.paciente.substring(0, 24) + '...';
-
       tr.innerHTML = `
         <td><strong>${posFormatada}</strong></td>
+        <td><span class="text-muted" style="font-size: 0.85rem;">${tempoEspera}</span></td>
         <td>
           <code class="font-mono" style="font-size: 0.85rem;" title="${p.paciente}">${pseudonimoCurto}</code>
         </td>
-        <td><span class="badge ${badgeClass}">${p.status}</span></td>
-        <td><small class="text-muted">${formatarDataHora(p.atualizadoEm)}</small></td>
+        <td><span class="badge ${badgeClass}">${statusDesc}</span></td>
+        <td><small class="text-muted font-mono">${p.ultimoEvento || '-'}</small></td>
         <td>
-          <button class="btn btn-chip" onclick="abrirHistoricoDoPaciente('${p.paciente}', '${dados.data}')">
+          <button class="btn btn-chip" onclick="abrirHistoricoDoPaciente('${p.paciente}', '${dataRef}')">
             Auditar
           </button>
         </td>
@@ -288,6 +304,9 @@ function renderizarFilaGeral(dados) {
 
   document.getElementById('metric-ativos').textContent = ativos;
   document.getElementById('metric-suspensos').textContent = suspensos;
+  const elRemovidos = document.getElementById('metric-removidos');
+  if (elRemovidos) elRemovidos.textContent = removidos;
+
   document.getElementById('resultado-geral').classList.remove('hidden');
 }
 
@@ -305,7 +324,7 @@ function mostrarErroGeral(msg) {
 }
 
 // ============================================================================
-// Aba 3: Calculador de Pseudônimo (HMAC-SHA256 Nativo via Web Crypto API)
+// Aba 3: Calculador de Pseudônimo (Web Crypto API + Fallback HMAC JS Puro)
 // ============================================================================
 async function gerarPseudonimoManual(event) {
   if (event) event.preventDefault();
@@ -315,24 +334,42 @@ async function gerarPseudonimoManual(event) {
 
   if (!id || !segredo) return;
 
-  const encoder = new TextEncoder();
-  const keyData = encoder.encode(segredo);
-  const messageData = encoder.encode(id);
+  let hashHex = '';
 
-  const cryptoKey = await window.crypto.subtle.importKey(
-    'raw',
-    keyData,
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
+  // 1. Tenta Web Crypto API (ativo em localhost e https)
+  if (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.importKey === 'function') {
+    try {
+      const encoder = new TextEncoder();
+      const keyData = encoder.encode(segredo);
+      const messageData = encoder.encode(id);
 
-  const signature = await window.crypto.subtle.sign('HMAC', cryptoKey, messageData);
-  const hashArray = Array.from(new Uint8Array(signature));
-  const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+      const cryptoKey = await window.crypto.subtle.importKey(
+        'raw',
+        keyData,
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
 
-  document.getElementById('pseudonimo-gerado-texto').textContent = hashHex;
-  document.getElementById('resultado-pseudonimo-box').classList.remove('hidden');
+      const signature = await window.crypto.subtle.sign('HMAC', cryptoKey, messageData);
+      const hashArray = Array.from(new Uint8Array(signature));
+      hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (err) {
+      console.warn('Falha no Web Crypto API, usando fallback JS puro:', err);
+    }
+  }
+
+  // 2. Fallback puro em JS (funciona em qualquer contexto, inclusive HTTP via IP no servidor do CEFET)
+  if (!hashHex && typeof window.calcularHmacSha256Puro === 'function') {
+    hashHex = window.calcularHmacSha256Puro(segredo, id);
+  }
+
+  if (hashHex) {
+    document.getElementById('pseudonimo-gerado-texto').textContent = hashHex;
+    document.getElementById('resultado-pseudonimo-box').classList.remove('hidden');
+  } else {
+    alert('Não foi possível calcular o pseudônimo criptográfico neste navegador.');
+  }
 }
 
 function copiarPseudonimo() {
@@ -357,7 +394,7 @@ function usarNaConsulta() {
 // ============================================================================
 function formatarDataSimples(dataStr) {
   if (!dataStr) return '-';
-  const partes = dataStr.split('-');
+  const partes = dataStr.split('T')[0].split('-');
   if (partes.length === 3) {
     return `${partes[2]}/${partes[1]}/${partes[0]}`;
   }
@@ -376,5 +413,26 @@ function formatarDataHora(isoStr) {
     return `${dia}/${mes}/${ano} ${hora}:${min} UTC`;
   } catch {
     return isoStr;
+  }
+}
+
+function calcularTempoEmLista(dataInclusaoISO, dataCorteStr) {
+  if (!dataInclusaoISO) return '-';
+  try {
+    const inicio = new Date(dataInclusaoISO);
+    let fim;
+    if (dataCorteStr) {
+      fim = new Date(dataCorteStr.includes('T') ? dataCorteStr : `${dataCorteStr}T23:59:59.999Z`);
+    } else {
+      fim = new Date();
+    }
+    const diffMs = fim.getTime() - inicio.getTime();
+    if (diffMs < 0) return '0 dias';
+    const dias = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    if (dias === 0) return '< 1 dia';
+    if (dias === 1) return '1 dia';
+    return `${dias} dias`;
+  } catch {
+    return '-';
   }
 }

@@ -3,7 +3,7 @@ export const especificacaoSwagger = {
   openapi: '3.0.0',
   info: {
     title: 'API SNT-Fabric — Camada de Rastreabilidade e Auditoria',
-    version: '1.0.0',
+    version: '1.2.0',
     description: `
 **Trabalho de Conclusão de Curso (TCC 2) — Sistemas de Informação (CEFET/RJ)**  
 **Autores:** Kevin Perrout & Vinicius Maçulo  
@@ -13,6 +13,12 @@ Esta API atua como **camada complementar** ao Sistema Nacional de Transplantes (
 O sistema oficial do SNT continua operando normalmente; quando uma movimentação é registrada lá, 
 o SNT dispara uma chamada HTTP para esta API, que valida as regras de negócio e persiste o evento 
 de forma imutável na rede blockchain **Hyperledger Fabric**.
+
+**Atualização v1.2:**
+- Remoção do tipo \`MUDANCA_POSICAO\` e do campo \`posicao\` nos eventos de entrada.
+- A posição passa a ser **calculada por tempo de espera** (\`dataInclusao\`) diretamente no ledger.
+- Whitelist estrita de campos para conformidade com a LGPD.
+- Validação rigorosa de datas ISO 8601 UTC com milissegundos sem tolerância a datas impossíveis.
     `,
   },
   servers: [
@@ -39,7 +45,7 @@ de forma imutável na rede blockchain **Hyperledger Fabric**.
     '/eventos': {
       post: {
         tags: ['Movimentações (SNT -> Ledger)'],
-        summary: 'Grava uma nova movimentação do SNT na rede Fabric',
+        summary: 'Grava uma nova movimentação do SNT na rede Fabric (v1.2)',
         description: `
 Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain utilizando o certificado digital da CET correspondente.
 
@@ -63,7 +69,6 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                     cet: 'CET-RJ',
                     dataOcorrencia: '2026-03-01T10:00:00.000Z',
                     sequencia: 1,
-                    posicao: 5,
                   },
                 },
                 suspensao: {
@@ -103,7 +108,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             },
           },
           400: {
-            description: 'Dados inválidos ou em desacordo com o contrato',
+            description: 'Dados inválidos, campos desconhecidos ou data inconsistente',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/RespostaErro' },
@@ -120,7 +125,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             description: 'Conflito / Evento duplicado (idEventoOrigem já existente)',
           },
           503: {
-            description: 'Rede Hyperledger Fabric temporariamente indisponível',
+            description: 'Serviço indisponível ou rede Fabric inalcançável',
           },
         },
       },
@@ -128,14 +133,14 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
     '/pacientes/{pseudonimo}/historico': {
       get: {
         tags: ['Consultas Públicas'],
-        summary: 'Consulta a linha do tempo histórica de um paciente',
-        description: 'Retorna todas as movimentações imutáveis do paciente e seu status calculado na data limite informada.',
+        summary: 'Consulta a linha do tempo do paciente',
+        description: 'Retorna todos os eventos cronológicos registrados no ledger para o paciente especificado até a data limite informada.',
         parameters: [
           {
             name: 'pseudonimo',
             in: 'path',
             required: true,
-            description: 'Pseudônimo criptográfico do paciente (hash SHA-256)',
+            description: 'Pseudônimo criptográfico do paciente (64 caracteres hex)',
             schema: { type: 'string' },
             example: '7f3a91c4e2b0a1d4f8b2c9e7a6d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5',
           },
@@ -143,25 +148,35 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             name: 'data',
             in: 'query',
             required: false,
-            description: 'Data limite para consulta temporal (formato AAAA-MM-DD ou ISO 8601)',
+            description: 'Data limite para reconstrução do estado histórico (formato AAAA-MM-DD)',
             schema: { type: 'string' },
-            example: '2026-03-05',
+            example: '2026-03-15',
           },
         ],
         responses: {
           200: {
-            description: 'Histórico e status do paciente retornados com sucesso',
+            description: 'Histórico cronológico retornado com sucesso',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/LinhaDoTempoResposta' },
               },
             },
           },
-          404: {
-            description: 'Nenhuma movimentação encontrada para o pseudônimo até a data',
+          400: {
+            description: 'Parâmetro data malformado ou inválido',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/RespostaErro' },
+              },
+            },
           },
-          500: {
-            description: 'Erro interno ao consultar o ledger',
+          404: {
+            description: 'Nenhum evento registrado para o paciente até a data',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/RespostaErro' },
+              },
+            },
           },
         },
       },
@@ -169,21 +184,21 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
     '/lista': {
       get: {
         tags: ['Consultas Públicas'],
-        summary: 'Reconstrói e lista o estado da fila de transplantes em uma data',
-        description: 'Permite auditar retroativamente a composição exata da lista de espera em qualquer dia do passado.',
+        summary: 'Consulta a lista de espera reconstruída em uma data',
+        description: 'Reconstrói a lista completa de transplantes em uma determinada data de corte histórica com posições calculadas.',
         parameters: [
           {
             name: 'data',
             in: 'query',
             required: true,
-            description: 'Data de corte para a reconstrução (formato AAAA-MM-DD)',
+            description: 'Data de corte para reconstrução (formato AAAA-MM-DD)',
             schema: { type: 'string' },
             example: '2026-03-15',
           },
         ],
         responses: {
           200: {
-            description: 'Composição da lista na data informada',
+            description: 'Lista reconstruída retornada com sucesso',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/ListaResposta' },
@@ -191,10 +206,12 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             },
           },
           400: {
-            description: 'Parâmetro obrigatório "data" ausente',
-          },
-          500: {
-            description: 'Erro interno ao consultar o World State',
+            description: 'Parâmetro data ausente ou formato inválido',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/RespostaErro' },
+              },
+            },
           },
         },
       },
@@ -214,7 +231,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                   properties: {
                     status: { type: 'string', example: 'ONLINE' },
                     modo: { type: 'string', example: 'CHAINCODE_FALSO_MEMORIA' },
-                    horario: { type: 'string', example: '2026-10-15T14:00:00.000Z' },
+                    horario: { type: 'string', example: '2026-10-18T14:00:00.000Z' },
                   },
                 },
               },
@@ -251,12 +268,12 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
           },
           paciente: {
             type: 'string',
-            description: 'Pseudônimo do paciente (hash seguro)',
+            description: 'Pseudônimo do paciente (hash seguro HMAC-SHA256)',
             example: '7f3a91c4e2b0a1d4f8b2c9e7a6d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5',
           },
           tipo: {
             type: 'string',
-            enum: ['INCLUSAO', 'SUSPENSAO', 'REATIVACAO', 'MUDANCA_POSICAO', 'REMOCAO'],
+            enum: ['INCLUSAO', 'SUSPENSAO', 'REATIVACAO', 'REMOCAO'],
             description: 'Tipo da movimentação na lista',
             example: 'INCLUSAO',
           },
@@ -269,8 +286,8 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
           dataOcorrencia: {
             type: 'string',
             format: 'date-time',
-            description: 'Data e hora da ocorrência no SNT em ISO 8601 UTC (terminando em Z)',
-            example: '2026-03-01T10:00:00Z',
+            description: 'Data e hora da ocorrência no SNT em ISO 8601 UTC estrito (terminando em Z)',
+            example: '2026-03-01T10:00:00.000Z',
           },
           sequencia: {
             type: 'integer',
@@ -278,17 +295,11 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             description: 'Número sequencial da movimentação do paciente',
             example: 1,
           },
-          posicao: {
-            type: 'integer',
-            nullable: true,
-            description: 'Posição na fila (obrigatório se tipo for MUDANCA_POSICAO)',
-            example: 5,
-          },
           motivo: {
             type: 'string',
             enum: ['transplante', 'obito'],
             nullable: true,
-            description: 'Motivo da remoção (obrigatório se tipo for REMOCAO)',
+            description: 'Motivo da remoção (obrigatório se tipo for REMOCAO; proibido nos demais)',
             example: null,
           },
         },
@@ -304,7 +315,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
           },
           idEventoOrigem: { type: 'string', example: 'SNT-000101' },
           cet: { type: 'string', example: 'CET-RJ' },
-          timestamp: { type: 'string', example: '2026-10-15T14:00:00.000Z' },
+          timestamp: { type: 'string', example: '2026-10-18T14:00:00.000Z' },
         },
       },
       LinhaDoTempoResposta: {
@@ -316,8 +327,9 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             enum: ['ATIVO', 'SUSPENSO', 'REMOVIDO'],
             example: 'ATIVO',
           },
-          posicaoNaData: { type: 'integer', nullable: true, example: 5 },
+          posicaoNaData: { type: 'integer', nullable: true, example: 1 },
           motivoRemocao: { type: 'string', nullable: true, example: null },
+          dataInclusao: { type: 'string', example: '2026-01-10T09:30:00.000Z' },
           eventos: {
             type: 'array',
             items: {
@@ -328,7 +340,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                 cet: { type: 'string' },
                 dataOcorrencia: { type: 'string' },
                 sequencia: { type: 'integer' },
-                posicao: { type: 'integer', nullable: true },
+                motivo: { type: 'string', nullable: true },
                 txId: { type: 'string' },
                 gravadoEm: { type: 'string' },
               },
@@ -348,9 +360,10 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
               properties: {
                 paciente: { type: 'string' },
                 status: { type: 'string', example: 'ATIVO' },
-                posicao: { type: 'integer', nullable: true, example: 5 },
+                posicao: { type: 'integer', nullable: true, example: 1 },
                 motivoRemocao: { type: 'string', nullable: true },
-                ultimoEvento: { type: 'string', example: 'SNT-000101' },
+                ultimoEvento: { type: 'string', example: 'SNT-EVT-0001' },
+                dataInclusao: { type: 'string', example: '2026-01-10T09:30:00.000Z' },
               },
             },
           },

@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { config } from '../config';
-import { validarEvento } from '../validacao';
+import { validarEvento, validarDataIsoUtc, Evento } from '../validacao';
 import { fabricFalso } from '../fabricFalso';
 
 export const rotasEventos = Router();
@@ -31,7 +31,7 @@ rotasEventos.post('/eventos', async (req: Request, res: Response): Promise<void>
     return;
   }
 
-  // 2. Validacao do formato do evento (regras do docs/contrato.md)
+  // 2. Validacao do formato do evento (regras do docs/contrato.md v1.2)
   const problemas = validarEvento(req.body);
   if (problemas.length > 0) {
     res.status(400).json({
@@ -41,11 +41,20 @@ rotasEventos.post('/eventos', async (req: Request, res: Response): Promise<void>
     return;
   }
 
-  // Normaliza dataOcorrencia para o padrao canonico ISO 8601 UTC com milissegundos (.sssZ)
-  // garantindo ordenacao deterministica em consultas ricas de texto no CouchDB (Contrato v1.1)
-  const evento = {
-    ...req.body,
-    dataOcorrencia: new Date(req.body.dataOcorrencia).toISOString(),
+  // Normaliza e valida a dataOcorrencia para o padrao canonico ISO 8601 UTC com milissegundos (.sssZ)
+  const checagemData = validarDataIsoUtc(req.body.dataOcorrencia);
+  const dataNormalizada = checagemData.normalizada!;
+
+  // Whitelist estrita: monta o evento EXCLUSIVAMENTE com os campos do contrato v1.2
+  // Garantia total de que dados sensiveis (nomeReal, CPF) nao entrem no ledger imutavel
+  const evento: Evento = {
+    idEventoOrigem: String(req.body.idEventoOrigem).trim(),
+    paciente: String(req.body.paciente).trim(),
+    tipo: req.body.tipo,
+    cet: req.body.cet,
+    dataOcorrencia: dataNormalizada,
+    sequencia: req.body.sequencia,
+    motivo: req.body.motivo ?? null,
   };
 
   try {

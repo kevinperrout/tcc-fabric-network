@@ -26,8 +26,16 @@ crypto-material/
 logs/
 .temp/
 
+# Fabric local artifacts
+bin/
+builders/
+config/
+fabric-samples/
+install-fabric.sh
+
 # Documentação e arquivos locais
 docs/tcc/
+docs/rascunhos/
 
 # Sistema operacional e editores
 .DS_Store

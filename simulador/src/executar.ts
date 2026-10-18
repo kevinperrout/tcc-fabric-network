@@ -10,12 +10,12 @@ const config: ConfigCliente & { segredo: string; intervaloMs: number } = {
   tokenCetRj: process.env.TOKEN_CET_RJ || 'token-cet-rj-secreto-dev',
   tokenCetSp: process.env.TOKEN_CET_SP || 'token-cet-sp-secreto-dev',
   segredo: process.env.SEGREDO_PSEUDONIMO || 'segredo-criptografico-snt-tcc-2026',
-  intervaloMs: Number(process.env.INTERVALO_MS) || 50,
+  intervaloMs: process.env.INTERVALO_MS !== undefined ? Number(process.env.INTERVALO_MS) : 50,
   maxTentativas: 3,
 };
 
 async function executarSimulacao() {
-  console.log('--- Simulador SNT: Ingestao de Movimentacoes ---');
+  console.log('--- Simulador SNT: Ingestao de Movimentacoes (v1.2) ---');
   console.log(`Endpoint: ${config.apiUrl}`);
   console.log(`Intervalo: ${config.intervaloMs}ms\n`);
 
@@ -26,11 +26,11 @@ async function executarSimulacao() {
     INCLUSAO: 0,
     SUSPENSAO: 0,
     REATIVACAO: 0,
-    MUDANCA_POSICAO: 0,
     REMOCAO: 0,
   };
 
-  let enviadosComSucesso = 0;
+  let gravados = 0;
+  let duplicados = 0;
   let falhas = 0;
   const inicioTempo = Date.now();
 
@@ -40,23 +40,22 @@ async function executarSimulacao() {
     contadores[evento.tipo]++;
 
     let extraInfo = '';
-    if (evento.tipo === 'INCLUSAO' || evento.tipo === 'MUDANCA_POSICAO') {
-      extraInfo = `(Pos: ${evento.posicao})`;
-    } else if (evento.tipo === 'REMOCAO') {
+    if (evento.tipo === 'REMOCAO') {
       extraInfo = `(Motivo: ${evento.motivo})`;
     }
 
     process.stdout.write(
-      `[${indiceFormatado}/100] ${evento.idEventoOrigem} | ${evento.cet} | ${evento.tipo.padEnd(15, ' ')} ${extraInfo.padEnd(20, ' ')} -> `
+      `[${indiceFormatado}/100] ${evento.idEventoOrigem} | ${evento.cet} | ${evento.tipo.padEnd(12, ' ')} ${extraInfo.padEnd(20, ' ')} -> `
     );
 
     const resultado = await enviarEventoParaApi(evento, config);
 
     if (resultado.sucesso) {
-      enviadosComSucesso++;
       if (resultado.duplicado) {
+        duplicados++;
         console.log(`DUPLICADO (HTTP 409 - Idempotente)`);
       } else {
+        gravados++;
         const txAbrev = resultado.txId ? resultado.txId.substring(0, 16) + '...' : 'OK';
         console.log(`GRAVADO (${txAbrev})`);
       }
@@ -84,14 +83,14 @@ async function executarSimulacao() {
   console.log('\n--- Resumo da Execucao ---');
   console.log(`Tempo total: ${tempoTotalSegundos}s`);
   console.log(`Eventos enviados: ${eventos.length}`);
-  console.log(`Gravados: ${enviadosComSucesso}`);
-  console.log(`Falhas: ${falhas}`);
+  console.log(`  - Gravados (201):   ${gravados}`);
+  console.log(`  - Duplicados (409): ${duplicados}`);
+  console.log(`  - Falhas:           ${falhas}`);
   console.log('Distribuicao por tipo:');
-  console.log(`  - Inclusao:         ${contadores.INCLUSAO}`);
-  console.log(`  - Mudanca posicao:  ${contadores.MUDANCA_POSICAO}`);
-  console.log(`  - Suspensao:        ${contadores.SUSPENSAO}`);
-  console.log(`  - Reativacao:       ${contadores.REATIVACAO}`);
-  console.log(`  - Remocao:          ${contadores.REMOCAO}\n`);
+  console.log(`  - Inclusao:   ${contadores.INCLUSAO}`);
+  console.log(`  - Suspensao:  ${contadores.SUSPENSAO}`);
+  console.log(`  - Reativacao: ${contadores.REATIVACAO}`);
+  console.log(`  - Remocao:    ${contadores.REMOCAO}\n`);
 }
 
 executarSimulacao().catch((err) => {

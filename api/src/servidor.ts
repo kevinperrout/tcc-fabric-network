@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import swaggerUi from 'swagger-ui-express';
 import { config } from './config';
 import { rotasEventos } from './rotas/eventos';
@@ -10,6 +10,18 @@ import path from 'path';
 export const app = express();
 
 app.use(express.json());
+
+// Middleware para capturar JSON malformado enviado no corpo da requisicao e responder HTTP 400 em JSON
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  if (err instanceof SyntaxError && 'status' in err && (err as any).status === 400 && 'body' in err) {
+    res.status(400).json({
+      erro: 'JSON malformado',
+      detalhes: [err.message || 'Sintaxe JSON invalida no corpo da requisicao'],
+    });
+    return;
+  }
+  next(err);
+});
 
 // CORS para consultas web
 app.use((req, res, next) => {

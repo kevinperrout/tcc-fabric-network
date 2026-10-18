@@ -1,4 +1,4 @@
-// Script rapido para testar todos os endpoints da API
+// Script rapido para testar todos os endpoints da API (Contrato v1.2)
 async function testar() {
   const baseUrl = 'http://localhost:3000';
   const tokenRj = 'token-cet-rj-secreto-dev';
@@ -15,26 +15,43 @@ async function testar() {
   });
   console.log('Status:', resSemToken.status, await resSemToken.json());
 
-  console.log('\n--- 3. Testando POST /eventos com campos invalidos (esperado 400) ---');
+  console.log('\n--- 3. Testando POST /eventos com campos invalidos / fora do contrato (esperado 400) ---');
   const resInvalido = await fetch(`${baseUrl}/eventos`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${tokenRj}`,
     },
-    body: JSON.stringify({ idEventoOrigem: '123' }),
+    body: JSON.stringify({ idEventoOrigem: '123', nomeReal: 'Vazamento' }),
   });
   console.log('Status:', resInvalido.status, await resInvalido.json());
 
-  console.log('\n--- 4. Testando POST /eventos (INCLUSAO - esperado 201) ---');
+  console.log('\n--- 4. Testando POST /eventos com data impossivel 2026-02-30 (esperado 400) ---');
+  const resDataInvalida = await fetch(`${baseUrl}/eventos`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenRj}`,
+    },
+    body: JSON.stringify({
+      idEventoOrigem: 'SNT-000100',
+      paciente: 'paciente-teste-hash-001',
+      tipo: 'INCLUSAO',
+      cet: 'CET-RJ',
+      dataOcorrencia: '2026-02-30T10:00:00.000Z',
+      sequencia: 1,
+    }),
+  });
+  console.log('Status:', resDataInvalida.status, await resDataInvalida.json());
+
+  console.log('\n--- 5. Testando POST /eventos (INCLUSAO v1.2 - esperado 201) ---');
   const evento1 = {
     idEventoOrigem: 'SNT-000101',
     paciente: 'paciente-teste-hash-001',
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
-    dataOcorrencia: '2026-03-01T10:00:00Z',
+    dataOcorrencia: '2026-03-01T10:00:00.000Z',
     sequencia: 1,
-    posicao: 5,
   };
   const resEvento1 = await fetch(`${baseUrl}/eventos`, {
     method: 'POST',
@@ -46,7 +63,7 @@ async function testar() {
   });
   console.log('Status:', resEvento1.status, await resEvento1.json());
 
-  console.log('\n--- 5. Testando POST /eventos duplicado (esperado 409) ---');
+  console.log('\n--- 6. Testando POST /eventos duplicado (esperado 409) ---');
   const resDuplicado = await fetch(`${baseUrl}/eventos`, {
     method: 'POST',
     headers: {
@@ -57,13 +74,13 @@ async function testar() {
   });
   console.log('Status:', resDuplicado.status, await resDuplicado.json());
 
-  console.log('\n--- 6. Testando POST /eventos (SUSPENSAO - esperado 201) ---');
+  console.log('\n--- 7. Testando POST /eventos (SUSPENSAO - esperado 201) ---');
   const evento2 = {
     idEventoOrigem: 'SNT-000102',
     paciente: 'paciente-teste-hash-001',
     tipo: 'SUSPENSAO',
     cet: 'CET-RJ',
-    dataOcorrencia: '2026-03-10T14:30:00Z',
+    dataOcorrencia: '2026-03-10T14:30:00.000Z',
     sequencia: 2,
   };
   const resEvento2 = await fetch(`${baseUrl}/eventos`, {
@@ -76,15 +93,19 @@ async function testar() {
   });
   console.log('Status:', resEvento2.status, await resEvento2.json());
 
-  console.log('\n--- 7. Testando GET /pacientes/:pseudonimo/historico ---');
+  console.log('\n--- 8. Testando GET /pacientes/:pseudonimo/historico ---');
   const resHistorico = await fetch(`${baseUrl}/pacientes/paciente-teste-hash-001/historico`);
   console.log('Status:', resHistorico.status, JSON.stringify(await resHistorico.json(), null, 2));
 
-  console.log('\n--- 8. Testando GET /lista?data=2026-03-05 (na data da inclusao, antes da suspensao) ---');
+  console.log('\n--- 9. Testando GET /lista?data=abc (invalida - esperado 400) ---');
+  const resDataInvalidaQuery = await fetch(`${baseUrl}/lista?data=abc`);
+  console.log('Status:', resDataInvalidaQuery.status, await resDataInvalidaQuery.json());
+
+  console.log('\n--- 10. Testando GET /lista?data=2026-03-05 (na data da inclusao, antes da suspensao) ---');
   const resListaPassada = await fetch(`${baseUrl}/lista?data=2026-03-05`);
   console.log('Status:', resListaPassada.status, JSON.stringify(await resListaPassada.json(), null, 2));
 
-  console.log('\n--- 9. Testando GET /lista?data=2026-03-15 (apos a suspensao) ---');
+  console.log('\n--- 11. Testando GET /lista?data=2026-03-15 (apos a suspensao) ---');
   const resListaAtual = await fetch(`${baseUrl}/lista?data=2026-03-15`);
   console.log('Status:', resListaAtual.status, JSON.stringify(await resListaAtual.json(), null, 2));
 }

@@ -38,7 +38,7 @@ for arg in "$@"; do
       echo ""
       echo "Opcoes:"
       echo "  --start, --up     Faz o setup e ja inicia a API e o Portal via docker compose"
-      echo "  --fabric, --all   Tambem baixa os binarios e imagens do Hyperledger Fabric 2.5.16 LTS"
+      echo "  --fabric, --all   Tambem executa network/instalar-fabric.sh para instalar binarios e imagens do Fabric"
       echo "  --help, -h        Exibe esta ajuda"
       exit 0
       ;;
@@ -181,22 +181,16 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 7. (Opcional) Download de Binarios e Imagens do Hyperledger Fabric 2.5 LTS
+# 7. (Opcional) Instalacao do Hyperledger Fabric 2.5 LTS (via network/)
 # ------------------------------------------------------------------------------
 if [ "$INSTALAR_FABRIC" = true ]; then
-  info "Baixando imagens oficiais e binarios do Hyperledger Fabric 2.5.16 LTS..."
-  FABRIC_DIR="$HOME/fabric-samples"
-  mkdir -p "$FABRIC_DIR"
-  cd "$FABRIC_DIR"
-
-  curl -sSLO https://raw.githubusercontent.com/hyperledger/fabric/main/scripts/install-fabric.sh
-  chmod +x install-fabric.sh
-  ./install-fabric.sh --fabric-version 2.5.16 --ca-version 1.5.15 docker binary
-
-  docker pull hyperledger/fabric-nodeenv:2.5 || true
-  docker pull couchdb:3.3.3 || true
-  cd "$SCRIPT_DIR"
-  ok "Imagens e binarios do Fabric 2.5 instalados em $FABRIC_DIR."
+  if [ -f "$SCRIPT_DIR/network/instalar-fabric.sh" ]; then
+    info "Executando script de instalacao do Fabric (network/instalar-fabric.sh)..."
+    bash "$SCRIPT_DIR/network/instalar-fabric.sh"
+    ok "Instalacao do Fabric concluida com sucesso via network/instalar-fabric.sh."
+  else
+    warn "Script network/instalar-fabric.sh nao encontrado. Consulte a pasta network/."
+  fi
 fi
 
 # ------------------------------------------------------------------------------

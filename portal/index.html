@@ -66,32 +66,32 @@
         <div>
           <h2>Acompanhamento Temporal do Paciente</h2>
           <p class="subtitle">Informe o pseudônimo criptográfico do paciente e a data de corte para auditar o histórico
-            de eventos e a posição na lista.</p>
+            de eventos e a posição na lista por tempo de espera.</p>
         </div>
       </div>
 
-      <!-- Barra de Exemplos Rápidos para Demonstração -->
+      <!-- Barra de Exemplos Rápidos para Demonstração (v1.2) -->
       <div class="card demo-card">
         <div class="demo-card-header">
-          <span class="badge-tag">Cenários da Simulação (TCC 1 - Seção 4.4)</span>
+          <span class="badge-tag">Cenários da Simulação (TCC 1 e TCC 2 - Seção 4.4)</span>
           <span class="demo-card-tip">Clique em um cenário para preencher automaticamente:</span>
         </div>
         <div class="demo-buttons">
           <button type="button" class="btn btn-chip" onclick="preencherExemplo('C1_1')">
             <strong>Cenário 1:</strong>
-            <span>Inclusão Ativa (Pac. 1)</span>
+            <span>Inclusão Ativa (Pac. C1-1)</span>
           </button>
           <button type="button" class="btn btn-chip" onclick="preencherExemplo('C2_1')">
             <strong>Cenário 2:</strong>
-            <span>Suspensão e Reativação (Pac. 9)</span>
+            <span>Suspensão e Reativação (Pac. C2-1)</span>
           </button>
-          <button type="button" class="btn btn-chip" onclick="preencherExemplo('C3_1')">
+          <button type="button" class="btn btn-chip" onclick="preencherExemplo('C3A_1')">
             <strong>Cenário 3:</strong>
-            <span>Mudança de Posição (Pac. 17)</span>
+            <span>Acompanhamento Prolongado (Pac. C3A-1)</span>
           </button>
-          <button type="button" class="btn btn-chip" onclick="preencherExemplo('C4_1')">
+          <button type="button" class="btn btn-chip" onclick="preencherExemplo('C4A_1')">
             <strong>Cenário 4:</strong>
-            <span>Remoção por Transplante (Pac. 25)</span>
+            <span>Remoção por Transplante (Pac. C4A-1)</span>
           </button>
         </div>
       </div>
@@ -158,7 +158,11 @@
               <code id="res-pseudonimo" class="font-mono"></code>
             </div>
             <div class="meta-item">
-              <span class="meta-label">Total de Eventos Registrados:</span>
+              <span class="meta-label">Tempo em Lista:</span>
+              <strong id="res-tempo-lista">-</strong>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Total de Eventos:</span>
               <strong id="res-total-eventos">0</strong>
             </div>
           </div>
@@ -202,7 +206,7 @@
       <div class="panel-header">
         <div>
           <h2>Reconstrução da Lista de Espera por Data</h2>
-          <p class="subtitle">Audite o estado global da fila de transplantes em qualquer data histórica retroativa.</p>
+          <p class="subtitle">Audite o estado global da fila de transplantes em qualquer data histórica retroativa com posições calculadas por tempo de espera.</p>
         </div>
       </div>
 
@@ -259,24 +263,35 @@
             <span class="metric-label">Suspensos Temporários</span>
             <span id="metric-suspensos" class="metric-value text-warning">0</span>
           </div>
+          <div class="card metric-card">
+            <span class="metric-label">Removidos Definitivos</span>
+            <span id="metric-removidos" class="metric-value text-danger">0</span>
+          </div>
+        </div>
+
+        <!-- Aviso Institucional de Modelo do SNT (v1.2) -->
+        <div class="aviso-snt-card">
+          <strong>Aviso sobre o Critério de Posição:</strong>
+          A posição é relativa e considera apenas o tempo de espera, que no SNT é usado como critério de desempate.
+          A chamada para transplante é definida pelo SNT a cada doador, conforme diversos critérios, como compatibilidade biológica e gravidade clínica.
         </div>
 
         <!-- Tabela da Lista Reconstruída -->
         <div class="card table-card">
           <div class="table-card-header">
             <h3>Lista de Espera na Data</h3>
-            <span class="table-subtitle">Pacientes identificados exclusivamente por pseudônimos, garantindo a
-              privacidade e conformidade com a LGPD</span>
+            <span class="table-subtitle">Posições derivadas deterministicamente no ledger a partir da data de inclusão e histórico do paciente</span>
           </div>
           <div class="table-responsive">
             <table class="table" id="tabela-fila">
               <thead>
                 <tr>
-                  <th style="width: 80px;">Posição</th>
+                  <th style="width: 120px;">Posição por Espera</th>
+                  <th style="width: 130px;">Tempo em Lista</th>
                   <th>Pseudônimo do Paciente</th>
-                  <th style="width: 140px;">Status</th>
-                  <th style="width: 200px;">Última Atualização</th>
-                  <th style="width: 130px;">Ação</th>
+                  <th style="width: 130px;">Status</th>
+                  <th style="width: 150px;">Último Evento</th>
+                  <th style="width: 110px;">Ação</th>
                 </tr>
               </thead>
               <tbody id="tbody-fila">
@@ -357,6 +372,7 @@
     </div>
   </footer>
 
+  <script src="hmac.js"></script>
   <script src="app.js"></script>
 </body>
 

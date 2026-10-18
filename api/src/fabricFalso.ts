@@ -7,15 +7,14 @@ export interface EventoGravado extends Evento {
   gravadoEm: string;
 }
 
-// Estado consolidado de um paciente no World State
+// Estado consolidado de um paciente no World State conforme o Contrato v1.2
 export interface EstadoPaciente {
   paciente: string;
   status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
   posicao: number | null;
   motivoRemocao: string | null;
-  ultimaSequencia: number;
-  ultimoEventoId: string;
-  atualizadoEm: string;
+  ultimoEvento: string;
+  dataInclusao: string;
 }
 
 export class FabricFalso {
@@ -72,6 +71,121 @@ export class FabricFalso {
     return { txId, timestamp: gravadoEm };
   }
 
+  // Consulta a lista inteira numa data especifica simulando a funcao ListaNaData do Chaincode v1.2
+  // Regra de Modelo v1.2:
+  // - Entram na contagem de posicao apenas pacientes ATIVO na data consultada
+  // - Ordem e pela dataInclusao (dataOcorrencia da INCLUSAO). Quem espera ha mais tempo fica na frente
+  // - Desempate pelo idEventoOrigem da inclusao (garante unicidade estrita)
+  // - Suspensos e Removidos recebem posicao: null
+  public listaNaData(dataISO: string): {
+    dataConsulta: string;
+    totalPacientes: number;
+    pacientes: EstadoPaciente[];
+  } {
+    const limite = dataISO.includes('T') ? dataISO : `${dataISO}T23:59:59.999Z`;
+
+    interface PacienteProcessado {
+      paciente: string;
+      status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
+      dataInclusao: string;
+      idEventoInclusao: string;
+      ultimoEvento: string;
+      motivoRemocao: string | null;
+      posicao: number | null;
+    }
+
+    const processados: PacienteProcessado[] = [];
+
+    // 1. Reconstrói o estado temporal de cada paciente ate a data de corte
+    for (const [pseudonimo, eventos] of this.eventosPorPaciente.entries()) {
+      const eventosAteData = eventos
+        .filter((e) => e.dataOcorrencia <= limite)
+        .sort((a, b) => {
+          const comp = a.dataOcorrencia.localeCompare(b.dataOcorrencia);
+          if (comp !== 0) return comp;
+          return a.sequencia - b.sequencia;
+        });
+
+      if (eventosAteData.length === 0) continue;
+
+      let status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO' = 'ATIVO';
+      let motivoRemocao: string | null = null;
+      let dataInclusao = '';
+      let idEventoInclusao = '';
+
+      for (const e of eventosAteData) {
+        if (e.tipo === 'INCLUSAO') {
+          status = 'ATIVO';
+          dataInclusao = e.dataOcorrencia;
+          idEventoInclusao = e.idEventoOrigem;
+        } else if (e.tipo === 'REATIVACAO') {
+          status = 'ATIVO';
+        } else if (e.tipo === 'SUSPENSAO') {
+          status = 'SUSPENSO';
+        } else if (e.tipo === 'REMOCAO') {
+          status = 'REMOVIDO';
+          motivoRemocao = e.motivo ?? null;
+        }
+      }
+
+      // Se nao encontrou evento de inclusao, usa a data do primeiro evento
+      if (!dataInclusao && eventosAteData.length > 0) {
+        dataInclusao = eventosAteData[0].dataOcorrencia;
+        idEventoInclusao = eventosAteData[0].idEventoOrigem;
+      }
+
+      const ultimoEvento = eventosAteData[eventosAteData.length - 1].idEventoOrigem;
+
+      processados.push({
+        paciente: pseudonimo,
+        status,
+        dataInclusao,
+        idEventoInclusao,
+        ultimoEvento,
+        motivoRemocao,
+        posicao: null,
+      });
+    }
+
+    // 2. Separa os pacientes ATIVOS e calcula a posicao por tempo de espera
+    const ativos = processados.filter((p) => p.status === 'ATIVO');
+    ativos.sort((a, b) => {
+      // Ordena por dataInclusao ascendente (quem espera ha mais tempo fica em 1º)
+      const compData = a.dataInclusao.localeCompare(b.dataInclusao);
+      if (compData !== 0) return compData;
+      // Critério de desempate determinístico: idEventoOrigem da inclusão
+      return a.idEventoInclusao.localeCompare(b.idEventoInclusao);
+    });
+
+    // Atribui posições 1, 2, 3... aos ativos
+    ativos.forEach((p, idx) => {
+      p.posicao = idx + 1;
+    });
+
+    // 3. Separa suspensos e removidos
+    const suspensos = processados.filter((p) => p.status === 'SUSPENSO');
+    suspensos.sort((a, b) => a.dataInclusao.localeCompare(b.dataInclusao));
+
+    const removidos = processados.filter((p) => p.status === 'REMOVIDO');
+    removidos.sort((a, b) => a.dataInclusao.localeCompare(b.dataInclusao));
+
+    // Junta na lista final: Ativos primeiro por posicao, depois Suspensos, depois Removidos
+    const listaFinal = [...ativos, ...suspensos, ...removidos].map((p) => ({
+      paciente: p.paciente,
+      status: p.status,
+      posicao: p.posicao,
+      motivoRemocao: p.motivoRemocao,
+      ultimoEvento: p.ultimoEvento,
+      dataInclusao: p.dataInclusao,
+    }));
+
+    return {
+      dataConsulta: dataISO,
+      totalPacientes: listaFinal.length,
+      pacientes: listaFinal,
+    };
+  }
+
   // Consulta a linha do tempo de um paciente simulando a funcao LinhaDoTempo
   public linhaDoTempo(pseudonimo: string, dataLimiteISO?: string) {
     const historicoCompleto = this.eventosPorPaciente.get(pseudonimo) || [];
@@ -79,7 +193,6 @@ export class FabricFalso {
     // Filtra pela data limite, se fornecida
     let eventosFiltrados = historicoCompleto;
     if (dataLimiteISO) {
-      // Normaliza para incluir o dia inteiro se for apenas AAAA-MM-DD
       const limite = dataLimiteISO.includes('T')
         ? dataLimiteISO
         : `${dataLimiteISO}T23:59:59.999Z`;
@@ -96,85 +209,59 @@ export class FabricFalso {
       return a.sequencia - b.sequencia;
     });
 
-    // Se nao encontrou nenhum evento do paciente
+    // Se nao encontrou nenhum evento do paciente ate a data
     if (eventosFiltrados.length === 0) {
       return null;
     }
 
-    // Calcula o status e posicao do paciente a partir do ultimo evento ate a data
-    const ultimoEvento = eventosFiltrados[eventosFiltrados.length - 1];
+    // Calcula o status do paciente a partir do historico ate a data
     let statusNaData: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO' = 'ATIVO';
+    let motivoRemocao: string | null = null;
+    let dataInclusao = '';
 
     for (const e of eventosFiltrados) {
-      if (e.tipo === 'INCLUSAO' || e.tipo === 'REATIVACAO') {
+      if (e.tipo === 'INCLUSAO') {
+        statusNaData = 'ATIVO';
+        dataInclusao = e.dataOcorrencia;
+      } else if (e.tipo === 'REATIVACAO') {
         statusNaData = 'ATIVO';
       } else if (e.tipo === 'SUSPENSAO') {
         statusNaData = 'SUSPENSO';
       } else if (e.tipo === 'REMOCAO') {
         statusNaData = 'REMOVIDO';
+        motivoRemocao = e.motivo ?? null;
+      }
+    }
+
+    if (!dataInclusao && eventosFiltrados.length > 0) {
+      dataInclusao = eventosFiltrados[0].dataOcorrencia;
+    }
+
+    // Se estiver ativo, calcula sua posicao na data consultada a partir da lista
+    let posicaoNaData: number | null = null;
+    if (statusNaData === 'ATIVO' && dataLimiteISO) {
+      const estadoLista = this.listaNaData(dataLimiteISO);
+      const registro = estadoLista.pacientes.find((p) => p.paciente === pseudonimo);
+      if (registro) {
+        posicaoNaData = registro.posicao;
+      }
+    } else if (statusNaData === 'ATIVO' && !dataLimiteISO) {
+      // Se nao informou data, calcula a posicao no momento atual
+      const agoraISO = new Date().toISOString();
+      const estadoLista = this.listaNaData(agoraISO);
+      const registro = estadoLista.pacientes.find((p) => p.paciente === pseudonimo);
+      if (registro) {
+        posicaoNaData = registro.posicao;
       }
     }
 
     return {
       paciente: pseudonimo,
       statusNaData,
-      posicaoNaData: ultimoEvento.posicao ?? null,
-      motivoRemocao: ultimoEvento.motivo ?? null,
+      posicaoNaData,
+      motivoRemocao,
+      dataInclusao,
       eventos: eventosFiltrados,
-    };
-  }
-
-  // Consulta a lista inteira numa data especifica simulando a funcao ListaNaData
-  public listaNaData(dataISO: string) {
-    const limite = dataISO.includes('T') ? dataISO : `${dataISO}T23:59:59.999Z`;
-    const resultado: any[] = [];
-
-    // Para cada paciente, reconstrói o estado ate a data
-    for (const [pseudonimo, eventos] of this.eventosPorPaciente.entries()) {
-      const eventosAteData = eventos
-        .filter((e) => e.dataOcorrencia <= limite)
-        .sort((a, b) => a.dataOcorrencia.localeCompare(b.dataOcorrencia));
-
-      if (eventosAteData.length === 0) continue;
-
-      let status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO' = 'ATIVO';
-      let posicao: number | null = null;
-      let motivoRemocao: string | null = null;
-
-      for (const e of eventosAteData) {
-        if (e.tipo === 'INCLUSAO' || e.tipo === 'REATIVACAO') {
-          status = 'ATIVO';
-        } else if (e.tipo === 'SUSPENSAO') {
-          status = 'SUSPENSO';
-        } else if (e.tipo === 'REMOCAO') {
-          status = 'REMOVIDO';
-          motivoRemocao = e.motivo ?? null;
-        }
-
-        if (e.posicao !== undefined && e.posicao !== null) {
-          posicao = e.posicao;
-        }
-      }
-
-      resultado.push({
-        paciente: pseudonimo,
-        status,
-        posicao,
-        motivoRemocao,
-        ultimoEvento: eventosAteData[eventosAteData.length - 1].idEventoOrigem,
-      });
-    }
-
-    // Ordena os ativos primeiro por posicao, se houver
-    resultado.sort((a, b) => {
-      if (a.posicao && b.posicao) return a.posicao - b.posicao;
-      return a.paciente.localeCompare(b.paciente);
-    });
-
-    return {
-      dataConsulta: dataISO,
-      totalPacientes: resultado.length,
-      pacientes: resultado,
     };
   }
 

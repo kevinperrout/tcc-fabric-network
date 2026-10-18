@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { gerar100EventosCoerentes } from './cenarios';
 import { calcularPseudonimo } from './pseudonimo';
 import { validarEvento } from '../../api/src/validacao';
+import { FabricFalso } from '../../api/src/fabricFalso';
 
 test('deve calcular pseudonimos determinísticos e seguros com HMAC', () => {
   const segredo = 'segredo-teste-123';
@@ -15,7 +16,7 @@ test('deve calcular pseudonimos determinísticos e seguros com HMAC', () => {
   assert.equal(p1.length, 64, 'Pseudonimo deve ser um hash hexadecimal de 64 caracteres');
 });
 
-test('deve gerar exatamente 100 eventos coerentes', () => {
+test('deve gerar exatamente 100 eventos coerentes sob o contrato v1.2', () => {
   const segredo = 'segredo-teste-123';
   const eventos = gerar100EventosCoerentes(segredo);
 
@@ -26,7 +27,7 @@ test('deve gerar exatamente 100 eventos coerentes', () => {
   const ids = new Set(eventos.map((e) => e.idEventoOrigem));
   assert.equal(ids.size, 100, 'Todos os 100 idEventoOrigem devem ser unicos');
 
-  // 3. Validacao contratual de cada evento com a funcao oficial de validacao da API
+  // 3. Validacao contratual de cada evento com a funcao oficial de validacao da API v1.2
   for (const evento of eventos) {
     const problemas = validarEvento(evento);
     assert.equal(
@@ -79,31 +80,37 @@ test('deve gerar exatamente 100 eventos coerentes', () => {
   }
 });
 
-test('todos os 22 pacientes ativos devem ter posicoes finais unicas de 1 a 22 sem empates', () => {
+test('FabricFalso deve derivar posicoes unicas de 1 a 24 para os pacientes ativos ao final', () => {
   const segredo = 'segredo-teste-123';
   const eventos = gerar100EventosCoerentes(segredo);
+  const fabric = new FabricFalso();
 
-  const posicoesFinais = new Map<string, number>();
-  const removidos = new Set<string>();
-
-  for (const e of eventos) {
-    if (e.tipo === 'REMOCAO') {
-      removidos.add(e.paciente);
-      posicoesFinais.delete(e.paciente);
-    } else if (e.posicao) {
-      posicoesFinais.set(e.paciente, e.posicao);
-    }
+  for (const evento of eventos) {
+    fabric.registrarMovimentacao(evento, evento.cet);
   }
 
-  assert.equal(removidos.size, 8, 'Devem haver exatamente 8 pacientes removidos');
-  assert.equal(posicoesFinais.size, 22, 'Devem haver exatamente 22 pacientes ativos na fila');
+  // Consulta estado final da fila apos todos os 100 eventos
+  const estadoFinal = fabric.listaNaData('2026-12-31');
 
-  const valoresPosicoes = Array.from(posicoesFinais.values()).sort((a, b) => a - b);
-  const esperado = Array.from({ length: 22 }, (_, i) => i + 1);
+  const ativos = estadoFinal.pacientes.filter((p) => p.status === 'ATIVO');
+  const suspensos = estadoFinal.pacientes.filter((p) => p.status === 'SUSPENSO');
+  const removidos = estadoFinal.pacientes.filter((p) => p.status === 'REMOVIDO');
 
-  assert.deepEqual(
-    valoresPosicoes,
-    esperado,
-    'As posicoes finais dos pacientes ativos devem ser exatamente de 1 a 22 sem empates'
-  );
+  assert.equal(ativos.length, 24, 'Devem restar 24 pacientes ativos');
+  assert.equal(suspensos.length, 4, 'Devem restar 4 pacientes suspensos');
+  assert.equal(removidos.length, 8, 'Devem haver 8 pacientes removidos');
+
+  // Posicoes dos ativos devem ser exatamente de 1 a 24 consecutivas
+  const posicoesAtivos = ativos.map((p) => p.posicao as number).sort((a, b) => a - b);
+  const esperado = Array.from({ length: 24 }, (_, i) => i + 1);
+  assert.deepEqual(posicoesAtivos, esperado, 'Posicoes dos ativos devem ser unicas de 1 a 24');
+
+  // Suspensos e removidos devem ter posicao null
+  for (const s of suspensos) {
+    assert.equal(s.posicao, null, 'Paciente suspenso deve ter posicao nula');
+  }
+  for (const r of removidos) {
+    assert.equal(r.posicao, null, 'Paciente removido deve ter posicao nula');
+    assert.ok(r.motivoRemocao === 'transplante' || r.motivoRemocao === 'obito');
+  }
 });
