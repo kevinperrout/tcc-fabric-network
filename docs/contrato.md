@@ -1,7 +1,7 @@
 # Contrato de Dados e Interfaces — TCC 2
 
 > **Documento Oficial de Integração entre Camadas**  
-> **Versão:** 1.2 (Posição Derivada por Tempo de Espera, Whitelist de Segurança e Validações Estritas) — 18/10/2026  
+> **Versão:** 1.3 (Regras de integridade, códigos de erro e LinhaDoTempo com data) — 18/10/2026  
 > **Pessoa A (Vinicius Maçulo):** Rede Hyperledger Fabric e Chaincode `movimentacao`  
 > **Pessoa B (Kevin Perrout):** API REST, Simulador do SNT e Portal de Consulta Pública  
 >
@@ -31,8 +31,8 @@ O evento representa cada alteração na lista de espera enviada originalmente pe
 
 | Campo | Tipo | Obrigatório | Descrição / Regra |
 |---|---|---|---|
-| `idEventoOrigem` | `string` | Sim | Identificador único da movimentação gerado no SNT (ex: `"SNT-000981"`). Utilizado para garantir **idempotência**: se for reenviado, é recusado como duplicata (`409 Conflict`). |
-| `paciente` | `string` | Sim | Pseudônimo criptográfico do paciente (HMAC-SHA256 do identificador com um segredo). Nunca contém dados reais (nome/CPF/RGCT). |
+| `idEventoOrigem` | `string` | Sim | Identificador único da movimentação gerado no SNT (ex: `"SNT-000981"`). Só letras, números e hífen, até 64 caracteres (`^[A-Za-z0-9-]{1,64}$`). Utilizado para garantir **idempotência**: se for reenviado, é recusado como duplicata (`409 Conflict`). |
+| `paciente` | `string` | Sim | Pseudônimo criptográfico do paciente (HMAC-SHA256 do identificador com um segredo), em hexadecimal minúsculo com exatamente 64 caracteres (`^[0-9a-f]{64}$`). Conferir o formato impede que um dado real (nome/CPF/RGCT) entre no ledger dentro deste campo. |
 | `tipo` | `string` | Sim | Tipo de movimentação. Valores aceitos: `INCLUSAO`, `SUSPENSAO`, `REATIVACAO`, `REMOCAO`. *(O tipo `MUDANCA_POSICAO` foi descontinuado na v1.2)*. |
 | `cet` | `string` | Sim | Identifica a CET responsável: `"CET-RJ"` ou `"CET-SP"`. |
 | `dataOcorrencia` | `string` | Sim | Timestamp no formato **ISO 8601 em UTC com milissegundos**, no padrão estrito `AAAA-MM-DDTHH:MM:SS.sssZ` (ex: `"2026-03-15T13:42:00.000Z"`). Rejeita datas impossíveis (sem rollover) e formatos incompletos. |
@@ -73,10 +73,40 @@ O chaincode roda dentro dos peers do Fabric e é invocado pela API por meio do F
 | Função | Tipo de Chamada | Parâmetros | Retorno Esperado | Descrição |
 |---|---|---|---|---|
 | `RegistrarMovimentacao` | `submitTransaction` | `eventoJSON: string` | `{ txId: string, timestamp: string }` | Valida se a organização que assinou corresponde à CET indicada. Recusa `idEventoOrigem` duplicado. Valida estritamente campos do contrato e data ISO. Grava o evento imutável com `docType: "evento"` e atualiza o paciente consolidado com `docType: "paciente"`. |
-| `LinhaDoTempo` | `evaluateTransaction` | `pseudonimo: string` | `HistoricoPaciente` | Consulta todos os eventos do paciente especificado ordenados cronologicamente até a data informada. |
+| `LinhaDoTempo` | `evaluateTransaction` | `pseudonimo: string, dataISO: string` | `HistoricoPaciente` ou `null` | Eventos do paciente até a data informada, em ordem cronológica, com o status e a posição calculados naquela data (mesmo formato da resposta 200 da Seção 4.2). `dataISO` vazio (`""`) significa sem limite. Devolve `null` se não houver eventos até a data (a API responde 404). |
 | `ListaNaData` | `evaluateTransaction` | `dataISO: string` | `PacienteEstado[]` | Reconstrói a composição da lista de espera na data informada, calculando posições para os ativos pela regra da Seção 2. |
 
-### Estrutura de Retorno `PacienteEstado` (devolvido por `ListaNaData`):
+### 3.1 Regras de integridade do `RegistrarMovimentacao` (v1.3)
+
+O chaincode confere tudo sozinho, sem depender da validação da API, porque o que entra no ledger não pode ser apagado. São regras de consistência dos dados, não regras médicas (compatibilidade e prioridade continuam com o SNT).
+
+1. **Formato:** só os campos da Seção 1.2, com os tipos e formatos de lá (incluindo `paciente`, `idEventoOrigem` e `dataOcorrencia`).
+2. **CET de quem assina:** a CET do evento precisa ser a organização que assinou a transação (Org1MSP = CET-RJ, Org2MSP = CET-SP).
+3. **Duplicata:** `idEventoOrigem` já gravado é recusado.
+4. **Transições válidas:**
+   * `INCLUSAO`: só para paciente que ainda não existe, com `sequencia` 1;
+   * `SUSPENSAO`: só se o paciente estiver `ATIVO`;
+   * `REATIVACAO`: só se estiver `SUSPENSO`;
+   * `REMOCAO`: se estiver `ATIVO` ou `SUSPENSO`;
+   * nenhum evento depois de `REMOVIDO`.
+5. **CET do paciente:** o paciente pertence à CET que fez a `INCLUSAO`; outra CET não pode movimentá-lo. Transferência entre estados fica como limitação declarada da PoC.
+6. **Sequência:** `sequencia` precisa ser exatamente a anterior + 1 (garante que nenhum evento se perdeu no meio).
+7. **Ordem das datas:** a `dataOcorrencia` não pode ser anterior à do último evento do paciente.
+
+### 3.2 Códigos de erro do chaincode (v1.3)
+
+Toda mensagem de erro do chaincode começa com um código fixo seguido de `:`. A API lê o código e escolhe a resposta HTTP:
+
+| Código no início da mensagem | Regras da Seção 3.1 | HTTP na API |
+|---|---|---|
+| `DADOS_INVALIDOS:` | 1 | `400 Bad Request` |
+| `CET_NAO_AUTORIZADA:` | 2 | `403 Forbidden` |
+| `EVENTO_DUPLICADO:` | 3 | `409 Conflict` |
+| `TRANSICAO_INVALIDA:` | 4 a 7 | `422 Unprocessable Entity` |
+
+O chaincode falso da API (`fabricFalso.ts`) segue as mesmas regras e os mesmos códigos.
+
+### 3.3 Estrutura de Retorno `PacienteEstado` (devolvido por `ListaNaData`):
 
 ```json
 [
@@ -111,6 +141,7 @@ Recebe uma nova movimentação do SNT/CET para gravação no ledger.
   * `401 Unauthorized`: Token ausente ou inválido.
   * `403 Forbidden`: Token da CET autenticada difere da CET indicada no corpo do evento.
   * `409 Conflict`: Evento com esse `idEventoOrigem` já gravado anteriormente (idempotência).
+  * `422 Unprocessable Entity`: Movimentação incompatível com a situação do paciente (regras 4 a 7 da Seção 3.1). Retorna `{ erro: string, mensagem: string, idEventoOrigem: string }`.
   * `503 Service Unavailable`: Falha de comunicação com a rede Fabric após as tentativas automáticas.
 
 ### 4.2 `GET /pacientes/:pseudonimo/historico?data=AAAA-MM-DD`
@@ -140,7 +171,7 @@ Retorna a linha do tempo, a posição calculada e o status do paciente até a da
       ]
     }
     ```
-  * `400 Bad Request`: Parâmetro de data malformado ou inválido.
+  * `400 Bad Request`: Pseudônimo fora do formato (64 caracteres hexadecimais) ou parâmetro de data malformado.
   * `404 Not Found`: Nenhum evento encontrado para o paciente até a data de corte informada.
 
 ### 4.3 `GET /lista?data=AAAA-MM-DD`
@@ -153,7 +184,7 @@ Retorna a lista de espera reconstruída na data informada, com as posições cal
     ```json
     {
       "dataConsulta": "2026-03-15",
-      "totalPacientes": 30,
+      "totalPacientes": 36,
       "pacientes": [
         {
           "paciente": "7f3a91c4e2b0...",

@@ -1,4 +1,6 @@
-// Script rapido para testar todos os endpoints da API (Contrato v1.2)
+// Script rapido para testar todos os endpoints da API (Contrato v1.3)
+// Pseudonimo de teste no formato do contrato: 64 caracteres hexadecimais
+const PSEUDO = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 async function testar() {
   const baseUrl = 'http://localhost:3000';
   const tokenRj = 'token-cet-rj-secreto-dev';
@@ -35,7 +37,7 @@ async function testar() {
     },
     body: JSON.stringify({
       idEventoOrigem: 'SNT-000100',
-      paciente: 'paciente-teste-hash-001',
+      paciente: PSEUDO,
       tipo: 'INCLUSAO',
       cet: 'CET-RJ',
       dataOcorrencia: '2026-02-30T10:00:00.000Z',
@@ -44,10 +46,10 @@ async function testar() {
   });
   console.log('Status:', resDataInvalida.status, await resDataInvalida.json());
 
-  console.log('\n--- 5. Testando POST /eventos (INCLUSAO v1.2 - esperado 201) ---');
+  console.log('\n--- 5. Testando POST /eventos (INCLUSAO - esperado 201) ---');
   const evento1 = {
     idEventoOrigem: 'SNT-000101',
-    paciente: 'paciente-teste-hash-001',
+    paciente: PSEUDO,
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
     dataOcorrencia: '2026-03-01T10:00:00.000Z',
@@ -77,7 +79,7 @@ async function testar() {
   console.log('\n--- 7. Testando POST /eventos (SUSPENSAO - esperado 201) ---');
   const evento2 = {
     idEventoOrigem: 'SNT-000102',
-    paciente: 'paciente-teste-hash-001',
+    paciente: PSEUDO,
     tipo: 'SUSPENSAO',
     cet: 'CET-RJ',
     dataOcorrencia: '2026-03-10T14:30:00.000Z',
@@ -93,8 +95,23 @@ async function testar() {
   });
   console.log('Status:', resEvento2.status, await resEvento2.json());
 
+  console.log('\n--- 7b. Testando SUSPENSAO de quem ja esta suspenso (esperado 422) ---');
+  const resTransicao = await fetch(`${baseUrl}/eventos`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenRj}`,
+    },
+    body: JSON.stringify({ ...evento2, idEventoOrigem: 'SNT-000103', sequencia: 3, dataOcorrencia: '2026-03-11T09:00:00.000Z' }),
+  });
+  console.log('Status:', resTransicao.status, await resTransicao.json());
+
+  console.log('\n--- 7c. Testando historico com pseudonimo fora do formato (esperado 400) ---');
+  const resPseudoInvalido = await fetch(`${baseUrl}/pacientes/Joao-da-Silva/historico`);
+  console.log('Status:', resPseudoInvalido.status, await resPseudoInvalido.json());
+
   console.log('\n--- 8. Testando GET /pacientes/:pseudonimo/historico ---');
-  const resHistorico = await fetch(`${baseUrl}/pacientes/paciente-teste-hash-001/historico`);
+  const resHistorico = await fetch(`${baseUrl}/pacientes/${PSEUDO}/historico`);
   console.log('Status:', resHistorico.status, JSON.stringify(await resHistorico.json(), null, 2));
 
   console.log('\n--- 9. Testando GET /lista?data=abc (invalida - esperado 400) ---');

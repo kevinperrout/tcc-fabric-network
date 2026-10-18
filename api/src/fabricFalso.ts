@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { Evento, TipoEvento } from './validacao';
+import { Evento, TipoEvento, FORMATO_PSEUDONIMO, FORMATO_ID_EVENTO } from './validacao';
 
 // Estrutura de um evento ja registrado na blockchain (com txId e timestamp da gravacao)
 export interface EventoGravado extends Evento {
@@ -7,7 +7,7 @@ export interface EventoGravado extends Evento {
   gravadoEm: string;
 }
 
-// Estado consolidado de um paciente no World State conforme o Contrato v1.2
+// Estado consolidado de um paciente no World State conforme o Contrato v1.3
 export interface EstadoPaciente {
   paciente: string;
   status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
@@ -24,30 +24,78 @@ export class FabricFalso {
   // Armazena a lista de eventos de cada paciente
   private eventosPorPaciente = new Map<string, EventoGravado[]>();
 
-  // Grava uma movimentacao simulando o chaincode RegistrarMovimentacao
+  // Cria um erro no mesmo formato do chaincode real: a mensagem comeca com o codigo
+  // (contrato v1.3, secao 3.2) e o campo "codigo" ajuda a API a escolher o HTTP.
+  private erro(codigo: string, mensagem: string): Error {
+    const e: any = new Error(`${codigo}: ${mensagem}`);
+    e.codigo = codigo;
+    return e;
+  }
+
+  // Grava uma movimentacao simulando o chaincode RegistrarMovimentacao.
+  // As conferencias seguem a mesma ordem que o chaincode real vai seguir.
   public registrarMovimentacao(
     evento: Evento,
     cetAutenticada: string
   ): { txId: string; timestamp: string } {
-    // 1. Confere se a CET que enviou a requisicao confere com a organizacao que assina
+    // 1. Formato (o chaincode confere de novo, sem depender da API)
+    if (!FORMATO_PSEUDONIMO.test(evento.paciente) || !FORMATO_ID_EVENTO.test(evento.idEventoOrigem)) {
+      throw this.erro('DADOS_INVALIDOS', 'paciente ou idEventoOrigem fora do formato do contrato');
+    }
+
+    // 2. Confere se a CET que enviou a requisicao confere com a organizacao que assina
     if (evento.cet !== cetAutenticada) {
-      const erro: any = new Error(
-        `Organizacao nao autorizada: token pertence a ${cetAutenticada}, mas o evento e da ${evento.cet}`
+      throw this.erro(
+        'CET_NAO_AUTORIZADA',
+        `token pertence a ${cetAutenticada}, mas o evento e da ${evento.cet}`
       );
-      erro.codigo = 'CET_NAO_AUTORIZADA';
-      throw erro;
     }
 
-    // 2. Idempotencia: recusa se o idEventoOrigem ja foi gravado
+    // 3. Idempotencia: recusa se o idEventoOrigem ja foi gravado
     if (this.eventosPorId.has(evento.idEventoOrigem)) {
-      const erro: any = new Error(
-        `Evento duplicado: idEventoOrigem ${evento.idEventoOrigem} ja existe no ledger`
+      throw this.erro(
+        'EVENTO_DUPLICADO',
+        `idEventoOrigem ${evento.idEventoOrigem} ja existe no ledger`
       );
-      erro.codigo = 'EVENTO_DUPLICADO';
-      throw erro;
     }
 
-    // 3. Gera um txId simulado de 64 caracteres hexadecimais (padrao SHA-256 do Fabric)
+    // 4. Regras de integridade (contrato v1.3, secao 3.1): compara o evento novo
+    //    com a situacao atual do paciente, que e o resultado dos eventos ja gravados.
+    const anteriores = this.eventosPorPaciente.get(evento.paciente) || [];
+    const ultimo = anteriores[anteriores.length - 1];
+
+    if (!ultimo) {
+      // Paciente ainda nao existe: o primeiro evento tem que ser a INCLUSAO com sequencia 1
+      if (evento.tipo !== 'INCLUSAO') {
+        throw this.erro('TRANSICAO_INVALIDA', `paciente ainda nao incluido; ${evento.tipo} nao permitido`);
+      }
+      if (evento.sequencia !== 1) {
+        throw this.erro('TRANSICAO_INVALIDA', `a INCLUSAO deve ter sequencia 1, recebido ${evento.sequencia}`);
+      }
+    } else {
+      const statusAtual = this.statusDepoisDe(ultimo.tipo);
+      const cetDoPaciente = anteriores[0].cet; // CET que fez a INCLUSAO
+
+      // Transicoes permitidas a partir do status atual
+      const permitido =
+        (evento.tipo === 'SUSPENSAO' && statusAtual === 'ATIVO') ||
+        (evento.tipo === 'REATIVACAO' && statusAtual === 'SUSPENSO') ||
+        (evento.tipo === 'REMOCAO' && (statusAtual === 'ATIVO' || statusAtual === 'SUSPENSO'));
+      if (!permitido) {
+        throw this.erro('TRANSICAO_INVALIDA', `${evento.tipo} nao permitido para paciente com status ${statusAtual}`);
+      }
+      if (evento.cet !== cetDoPaciente) {
+        throw this.erro('TRANSICAO_INVALIDA', `paciente pertence a ${cetDoPaciente}, que fez a inclusao`);
+      }
+      if (evento.sequencia !== ultimo.sequencia + 1) {
+        throw this.erro('TRANSICAO_INVALIDA', `sequencia esperada ${ultimo.sequencia + 1}, recebido ${evento.sequencia}`);
+      }
+      if (evento.dataOcorrencia < ultimo.dataOcorrencia) {
+        throw this.erro('TRANSICAO_INVALIDA', 'dataOcorrencia anterior a do ultimo evento do paciente');
+      }
+    }
+
+    // 5. Gera um txId simulado de 64 caracteres hexadecimais (padrao SHA-256 do Fabric)
     const txId = crypto
       .createHash('sha256')
       .update(evento.idEventoOrigem + Date.now().toString())
@@ -61,7 +109,7 @@ export class FabricFalso {
       gravadoEm,
     };
 
-    // 4. Salva no mapa de eventos
+    // 6. Salva no mapa de eventos
     this.eventosPorId.set(evento.idEventoOrigem, eventoGravado);
 
     const historico = this.eventosPorPaciente.get(evento.paciente) || [];
@@ -69,6 +117,13 @@ export class FabricFalso {
     this.eventosPorPaciente.set(evento.paciente, historico);
 
     return { txId, timestamp: gravadoEm };
+  }
+
+  // Status em que o paciente fica depois de cada tipo de evento (contrato, secao 1.3)
+  private statusDepoisDe(tipo: TipoEvento): 'ATIVO' | 'SUSPENSO' | 'REMOVIDO' {
+    if (tipo === 'SUSPENSAO') return 'SUSPENSO';
+    if (tipo === 'REMOCAO') return 'REMOVIDO';
+    return 'ATIVO'; // INCLUSAO e REATIVACAO
   }
 
   // Consulta a lista inteira numa data especifica simulando a funcao ListaNaData do Chaincode v1.2

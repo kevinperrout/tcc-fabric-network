@@ -31,7 +31,7 @@ rotasEventos.post('/eventos', async (req: Request, res: Response): Promise<void>
     return;
   }
 
-  // 2. Validacao do formato do evento (regras do docs/contrato.md v1.2)
+  // 2. Validacao do formato do evento (regras do docs/contrato.md v1.3)
   const problemas = validarEvento(req.body);
   if (problemas.length > 0) {
     res.status(400).json({
@@ -48,8 +48,8 @@ rotasEventos.post('/eventos', async (req: Request, res: Response): Promise<void>
   // Whitelist estrita: monta o evento EXCLUSIVAMENTE com os campos do contrato v1.2
   // Garantia total de que dados sensiveis (nomeReal, CPF) nao entrem no ledger imutavel
   const evento: Evento = {
-    idEventoOrigem: String(req.body.idEventoOrigem).trim(),
-    paciente: String(req.body.paciente).trim(),
+    idEventoOrigem: req.body.idEventoOrigem,
+    paciente: req.body.paciente,
     tipo: req.body.tipo,
     cet: req.body.cet,
     dataOcorrencia: dataNormalizada,
@@ -77,7 +77,26 @@ rotasEventos.post('/eventos', async (req: Request, res: Response): Promise<void>
       timestamp: resultado.timestamp,
     });
   } catch (erro: any) {
-    // Tratamento de erros de negocio do ledger
+    // Tratamento de erros de negocio do ledger.
+    // O chaincode comeca cada mensagem de erro com um codigo fixo (contrato v1.3, secao 3.2),
+    // e a API escolhe o codigo HTTP a partir dele.
+    if (erro.codigo === 'DADOS_INVALIDOS') {
+      res.status(400).json({
+        erro: 'Evento com formato invalido',
+        detalhes: [erro.message],
+      });
+      return;
+    }
+
+    if (erro.codigo === 'TRANSICAO_INVALIDA') {
+      res.status(422).json({
+        erro: 'Movimentacao incompativel com a situacao do paciente',
+        mensagem: erro.message,
+        idEventoOrigem: evento.idEventoOrigem,
+      });
+      return;
+    }
+
     if (erro.codigo === 'EVENTO_DUPLICADO') {
       res.status(409).json({
         erro: 'Conflito / Evento duplicado',

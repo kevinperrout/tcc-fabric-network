@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { config } from '../config';
 import { fabricFalso } from '../fabricFalso';
-import { validarDataConsulta } from '../validacao';
+import { validarDataConsulta, pseudonimoValido } from '../validacao';
 
 export const rotasConsultas = Router();
 
@@ -13,13 +13,21 @@ rotasConsultas.get(
     const { pseudonimo } = req.params;
     const dataLimite = req.query.data as string | undefined;
 
-    if (!pseudonimo || pseudonimo.trim() === '') {
-      res.status(400).json({ erro: 'Pseudonimo do paciente e obrigatorio na URL' });
+    // O pseudonimo precisa ter o formato do HMAC-SHA256 (64 caracteres hexadecimais)
+    if (!pseudonimoValido(pseudonimo)) {
+      res.status(400).json({
+        erro: 'Pseudonimo invalido',
+        mensagem: 'O pseudonimo deve ter 64 caracteres hexadecimais minusculos',
+      });
       return;
     }
 
+    // Usamos sempre a data normalizada (com milissegundos), para a comparacao de texto
+    // com a dataOcorrencia gravada funcionar certo
+    let dataNormalizada: string | undefined;
     if (dataLimite !== undefined) {
       const checagemData = validarDataConsulta(dataLimite);
+      dataNormalizada = checagemData.normalizada;
       if (!checagemData.valida) {
         res.status(400).json({
           erro: 'Parametro data invalido',
@@ -34,7 +42,7 @@ rotasConsultas.get(
       let resultado;
 
       if (config.usarFabricFalso) {
-        resultado = fabricFalso.linhaDoTempo(pseudonimo.trim(), dataLimite);
+        resultado = fabricFalso.linhaDoTempo(pseudonimo, dataNormalizada);
       } else {
         throw new Error('Conexao com rede Fabric real ainda nao configurada');
       }
@@ -84,7 +92,7 @@ rotasConsultas.get('/lista', async (req: Request, res: Response): Promise<void> 
     let resultado;
 
     if (config.usarFabricFalso) {
-      resultado = fabricFalso.listaNaData(dataConsulta);
+      resultado = fabricFalso.listaNaData(checagem.normalizada!);
     } else {
       throw new Error('Conexao com rede Fabric real ainda nao configurada');
     }

@@ -164,7 +164,10 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
 
   dataCorte.textContent = dataLimite ? formatarDataSimples(dataLimite) : 'Momento Atual';
   pseudonimoText.textContent = dados.paciente;
-  tempoLista.textContent = calcularTempoEmLista(dados.dataInclusao, dataLimite);
+  // Removido saiu da fila: o tempo em lista deixa de contar (mostra "-")
+  tempoLista.textContent = dados.statusNaData === 'REMOVIDO'
+    ? '-'
+    : calcularTempoEmLista(dados.dataInclusao, dataLimite);
   totalEventos.textContent = dados.eventos ? dados.eventos.length : 0;
 
   // Renderiza a tabela de eventos (linha do tempo)
@@ -277,7 +280,8 @@ function renderizarFilaGeral(dados) {
       }
 
       const posFormatada = (p.status === 'ATIVO' && p.posicao) ? `${p.posicao}º` : '-';
-      const tempoEspera = calcularTempoEmLista(p.dataInclusao, dataRef);
+      // Removido saiu da fila: o tempo em lista deixa de contar (mostra "-")
+      const tempoEspera = p.status === 'REMOVIDO' ? '-' : calcularTempoEmLista(p.dataInclusao, dataRef);
       const pseudonimoCurto = p.paciente.substring(0, 24) + '...';
       const statusDesc = p.status === 'REMOVIDO' && p.motivoRemocao 
         ? `${p.status} (${p.motivoRemocao})` 

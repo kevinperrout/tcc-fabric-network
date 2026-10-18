@@ -124,6 +124,9 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
           409: {
             description: 'Conflito / Evento duplicado (idEventoOrigem já existente)',
           },
+          422: {
+            description: 'Movimentação incompatível com a situação do paciente (transição inválida, CET diferente da inclusão, sequência fora de ordem ou data anterior à do último evento)',
+          },
           503: {
             description: 'Serviço indisponível ou rede Fabric inalcançável',
           },
@@ -163,7 +166,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             },
           },
           400: {
-            description: 'Parâmetro data malformado ou inválido',
+            description: 'Pseudônimo fora do formato (64 hexadecimais) ou parâmetro data malformado',
             content: {
               'application/json': {
                 schema: { $ref: '#/components/schemas/RespostaErro' },

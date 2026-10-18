@@ -1,4 +1,4 @@
-// Tipos fundamentais combinados no docs/contrato.md v1.2
+// Tipos fundamentais combinados no docs/contrato.md v1.3
 export type TipoEvento =
   | 'INCLUSAO'
   | 'SUSPENSAO'
@@ -15,6 +15,18 @@ export interface Evento {
   dataOcorrencia: string;
   sequencia: number;
   motivo?: 'transplante' | 'obito' | null;
+}
+
+// Formatos aceitos (contrato v1.3).
+// O pseudonimo e o HMAC-SHA256 em hexadecimal: sempre 64 caracteres de 0-9 e a-f.
+// Conferir o formato impede que um nome ou CPF entre no ledger dentro do proprio campo paciente.
+export const FORMATO_PSEUDONIMO = /^[0-9a-f]{64}$/;
+// O idEventoOrigem aceita so letras, numeros e hifen (ex: SNT-EVT-0001), ate 64 caracteres.
+export const FORMATO_ID_EVENTO = /^[A-Za-z0-9-]{1,64}$/;
+
+// Diz se um texto tem o formato de pseudonimo (usado tambem nas rotas de consulta)
+export function pseudonimoValido(valor: any): boolean {
+  return typeof valor === 'string' && FORMATO_PSEUDONIMO.test(valor);
 }
 
 // Chaves autorizadas no payload do evento (LGPD e integridade do contrato)
@@ -88,7 +100,7 @@ export function validarDataConsulta(dataStr: any): { valida: boolean; normalizad
   return { valida: false };
 }
 
-// Confere se o objeto recebido segue rigorosamente as regras do contrato v1.2.
+// Confere se o objeto recebido segue rigorosamente as regras do contrato v1.3.
 // Devolve uma lista de problemas encontrados; se vazia, o evento e valido.
 export function validarEvento(evento: any): string[] {
   const problemas: string[] = [];
@@ -111,14 +123,14 @@ export function validarEvento(evento: any): string[] {
     }
   }
 
-  // 2. Identificador de origem no SNT (unico)
-  if (!evento.idEventoOrigem || typeof evento.idEventoOrigem !== 'string' || evento.idEventoOrigem.trim() === '') {
-    problemas.push('idEventoOrigem e obrigatorio e deve ser texto nao vazio');
+  // 2. Identificador de origem no SNT (unico): letras, numeros e hifen, ate 64 caracteres
+  if (typeof evento.idEventoOrigem !== 'string' || !FORMATO_ID_EVENTO.test(evento.idEventoOrigem)) {
+    problemas.push('idEventoOrigem e obrigatorio e deve ter so letras, numeros e hifen (ate 64 caracteres)');
   }
 
-  // 3. Pseudonimo do paciente
-  if (!evento.paciente || typeof evento.paciente !== 'string' || evento.paciente.trim() === '') {
-    problemas.push('paciente (pseudonimo) e obrigatorio e deve ser texto nao vazio');
+  // 3. Pseudonimo do paciente: 64 caracteres hexadecimais minusculos (HMAC-SHA256)
+  if (!pseudonimoValido(evento.paciente)) {
+    problemas.push('paciente (pseudonimo) e obrigatorio e deve ter 64 caracteres hexadecimais minusculos');
   }
 
   // 4. Tipo da movimentacao
