@@ -207,9 +207,16 @@ Para permitir consultas ricas (Rich Queries via Mango Queries no CouchDB) e sepa
 
 1. **Estado Atual do Paciente:**  
    * **Chave:** `PAC#<pseudonimo>`  
-   * **Valor:** `{ docType: "paciente", pseudonimo, status, motivoRemocao, dataInclusao, ultimaSequencia, ultimoEventoId, atualizadoEm }`
+   * **Valor:** `{ docType: "paciente", pseudonimo, cet, status, motivoRemocao, dataInclusao, ultimaSequencia, ultimaDataOcorrencia, ultimoEventoId, atualizadoEm }`  
+   * `cet` é a CET que fez a inclusão (regra 5) e `ultimaDataOcorrencia` serve para a regra 7.
 2. **Registro Imutável de Evento:**  
    * **Chave:** `PAC#<pseudonimo>#<idEventoOrigem>`  
    * **Valor:** `{ docType: "evento", ...dadosDoEvento, txId, gravadoEm }`
+3. **Marcador do idEventoOrigem:**  
+   * **Chave:** `EVT#<idEventoOrigem>`  
+   * **Valor:** `{ docType: "marcador", paciente }`  
+   * Garante a regra 3 (duplicata) para qualquer paciente, sem precisar de consulta rica dentro da gravação.
 
-> **Nota Técnica CouchDB:** O atributo `docType` viabiliza índices declarativos (`META-INF/statedb/couchdb/indexes`) e consultas com seletores específicos como `{"selector": {"docType": "evento", "dataOcorrencia": {"$lte": dataLimite}}}` sem interferir com os documentos de estado consolidado (`docType: "paciente"`).
+> `atualizadoEm` e `gravadoEm` vêm do horário da transação no Fabric (igual em todos os peers), nunca do relógio do computador.
+
+> **Nota Técnica CouchDB:** O atributo `docType` viabiliza índices declarativos (no chaincode: `chaincode/movimentacao/META-INF/statedb/couchdb/indexes/indiceEventoData.json`) e consultas com seletores específicos como `{"selector": {"docType": "evento", "dataOcorrencia": {"$lte": dataLimite}}}` sem interferir com os documentos de estado consolidado (`docType: "paciente"`).
