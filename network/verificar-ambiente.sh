@@ -36,6 +36,13 @@ for programa in docker git curl jq tar; do
   fi
 done
 
+# Node.js e npm: só são usados para compilar o chaincode (instalar-chaincode.sh)
+if command -v npm >/dev/null 2>&1; then
+  ok "Node.js $(node -v 2>/dev/null) e npm $(npm -v 2>/dev/null) instalados"
+else
+  aviso "npm não encontrado: a rede sobe, mas o instalar-chaincode.sh vai precisar do Node.js 18 ou mais novo"
+fi
+
 # 2. Docker funcionando sem sudo
 #    docker info só responde se o Docker estiver ligado e o usuário tiver permissão.
 if docker info >/dev/null 2>&1; then
@@ -95,7 +102,9 @@ if [ "$DOCKER_OK" = true ]; then
   # Imagens que a rede baixa sozinha na primeira vez. Se faltarem, só avisamos:
   # com internet, o Docker baixa na hora.
   VERSAO_COUCHDB=$(sed -n 's/^ *image: couchdb:\(.*\)$/\1/p' "$TEST_NETWORK/compose/compose-couch.yaml" 2>/dev/null | head -n 1)
-  for imagem in "couchdb:${VERSAO_COUCHDB:-?}" busybox:latest hyperledger/fabric-nodeenv:2.5; do
+  # (Sem o fabric-samples ainda não dá para saber a versão do CouchDB que ele usa.)
+  [ -n "$VERSAO_COUCHDB" ] || info "versão do CouchDB: será conhecida depois do instalar-fabric.sh"
+  for imagem in ${VERSAO_COUCHDB:+"couchdb:$VERSAO_COUCHDB"} busybox:latest hyperledger/fabric-nodeenv:2.5; do
     docker image inspect "$imagem" >/dev/null 2>&1 && ok "imagem $imagem presente" || aviso "imagem $imagem ainda não baixada (o instalar-fabric.sh baixa)"
   done
 fi

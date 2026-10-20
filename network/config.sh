@@ -29,3 +29,11 @@ PORTAS_REDE="7050 7053 9443 7051 9444 9051 9445 11051 7054 17054 8054 18054 9054
 
 # Nomes dos contêineres da rede (usados para conferir se a rede está no ar).
 CONTEINERES_REDE="orderer.example.com peer0.org1.example.com peer0.org2.example.com peer0.org3.example.com ca_orderer ca_org1 ca_org2 ca_org3 couchdb0 couchdb1 couchdb4"
+
+# Chaincode do projeto (usado pelo instalar-chaincode.sh)
+NOME_CHAINCODE="movimentacao"
+PASTA_CHAINCODE="$(cd "$PASTA_NETWORK/.." && pwd)/chaincode/movimentacao"
+
+# Política de endosso: toda movimentação precisa da aprovação do peer do SNT (Org3)
+# E da aprovação do peer de uma das CETs (Org1 = CET-RJ ou Org2 = CET-SP).
+POLITICA_ENDOSSO="AND('Org3MSP.peer',OR('Org1MSP.peer','Org2MSP.peer'))"

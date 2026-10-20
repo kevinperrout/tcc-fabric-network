@@ -13,6 +13,7 @@ Todas ficam no canal `lista-espera`, cada uma com seu peer, sua CA e seu CouchDB
 ## Pré-requisitos
 
 - Linux (ou WSL2 no Windows)
+- Node.js 18 ou mais novo, com npm (só para o chaincode)
 - Docker com Docker Compose versão 2, usável sem `sudo`
 - `git`, `curl`, `jq` e `tar`
 - Acesso à internet na primeira instalação
@@ -42,6 +43,7 @@ Os comandos são rodados na pasta do repositório.
 | `bash network/verificar-ambiente.sh` | Confere se está tudo pronto. Não altera nada. |
 | `bash network/instalar-fabric.sh` | Baixa o fabric-samples no commit fixado, os programas e as imagens do Fabric. |
 | `bash network/subir-rede.sh` | Derruba a rede anterior (se houver) e sobe a rede das três organizações do zero. |
+| `bash network/instalar-chaincode.sh` | Compila, testa e instala o chaincode `movimentacao` nas três organizações, com a política `AND(SNT, OR(CET-RJ, CET-SP))`. Rodar de novo depois de mudar o código atualiza o chaincode. |
 | `bash network/derrubar-rede.sh` | Desliga a rede e apaga certificados e ledgers. |
 
 Num computador novo, a ordem é:
@@ -50,6 +52,9 @@ Num computador novo, a ordem é:
 2. `instalar-fabric.sh`
 3. `verificar-ambiente.sh` de novo
 4. `subir-rede.sh`
+5. `instalar-chaincode.sh`
+
+O `instalar-chaincode.sh` precisa do Node.js 18 ou mais novo (para compilar o TypeScript). Na primeira instalação, o contêiner do chaincode baixa as bibliotecas do npm, então o Docker precisa de acesso à internet.
 
 O resultado de cada comando do Fabric fica em `fabric-samples/rede-tcc.log`.
 
