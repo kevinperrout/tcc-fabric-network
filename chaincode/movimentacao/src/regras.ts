@@ -48,6 +48,7 @@ export interface EstadoPaciente {
 // Uma linha da lista numa data (o que a ListaNaData devolve)
 export interface PacienteEstado {
   paciente: string;
+  cet: Cet;
   status: Status;
   posicao: number | null;
   motivoRemocao: Motivo;
@@ -337,6 +338,7 @@ export function montarLista(eventos: EventoGravado[], limite: string): PacienteE
     const ultimo = lista[lista.length - 1];
     linhas.push({
       paciente: pseudonimo,
+      cet: inclusao.cet,
       status: statusDepoisDe(ultimo.tipo),
       posicao: null,
       motivoRemocao: ultimo.tipo === 'REMOCAO' ? ultimo.motivo : null,
@@ -360,6 +362,7 @@ export function montarLista(eventos: EventoGravado[], limite: string): PacienteE
   // 5. Resultado: ativos (por posição), depois suspensos, depois removidos
   return [...ativos, ...suspensos, ...removidos].map((l) => ({
     paciente: l.paciente,
+    cet: l.cet,
     status: l.status,
     posicao: l.posicao,
     motivoRemocao: l.motivoRemocao,

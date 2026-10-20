@@ -19,7 +19,17 @@ CANAL="lista-espera"
 #   ~/tcc2/tcc-fabric-network   (repositório)
 #   ~/tcc2/fabric-samples       (fabric-samples)
 # Para usar outro lugar, rode assim: FABRIC_SAMPLES_DIR=/outro/caminho bash network/subir-rede.sh
-FABRIC_SAMPLES_DIR="${FABRIC_SAMPLES_DIR:-$(cd "$PASTA_NETWORK/../.." && pwd)/fabric-samples}"
+if [ -z "$FABRIC_SAMPLES_DIR" ]; then
+  PADRAO_AO_LADO="$(cd "$PASTA_NETWORK/../.." && pwd)/fabric-samples"
+  if [ -d "$PADRAO_AO_LADO" ]; then
+    FABRIC_SAMPLES_DIR="$PADRAO_AO_LADO"
+  elif [ -d "$HOME/tcc2/fabric-samples" ]; then
+    FABRIC_SAMPLES_DIR="$HOME/tcc2/fabric-samples"
+  else
+    FABRIC_SAMPLES_DIR="$PADRAO_AO_LADO"
+  fi
+fi
+
 
 # Portas que a rede usa no computador. Precisam estar livres antes de subir.
 #   orderer: 7050, 7053 e 9443 | peers: 7051, 9051 e 11051 (operações em 9444 e 9445)

@@ -10,6 +10,7 @@ export interface EventoGravado extends Evento {
 // Estado consolidado de um paciente no World State conforme o Contrato v1.3
 export interface EstadoPaciente {
   paciente: string;
+  cet: string;
   status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
   posicao: number | null;
   motivoRemocao: string | null;
@@ -141,6 +142,7 @@ export class FabricFalso {
 
     interface PacienteProcessado {
       paciente: string;
+      cet: string;
       status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
       dataInclusao: string;
       idEventoInclusao: string;
@@ -167,12 +169,14 @@ export class FabricFalso {
       let motivoRemocao: string | null = null;
       let dataInclusao = '';
       let idEventoInclusao = '';
+      let cet = eventosAteData[0].cet;
 
       for (const e of eventosAteData) {
         if (e.tipo === 'INCLUSAO') {
           status = 'ATIVO';
           dataInclusao = e.dataOcorrencia;
           idEventoInclusao = e.idEventoOrigem;
+          cet = e.cet;
         } else if (e.tipo === 'REATIVACAO') {
           status = 'ATIVO';
         } else if (e.tipo === 'SUSPENSAO') {
@@ -193,6 +197,7 @@ export class FabricFalso {
 
       processados.push({
         paciente: pseudonimo,
+        cet,
         status,
         dataInclusao,
         idEventoInclusao,
@@ -227,6 +232,7 @@ export class FabricFalso {
     // Junta na lista final: Ativos primeiro por posicao, depois Suspensos, depois Removidos
     const listaFinal = [...ativos, ...suspensos, ...removidos].map((p) => ({
       paciente: p.paciente,
+      cet: p.cet,
       status: p.status,
       posicao: p.posicao,
       motivoRemocao: p.motivoRemocao,

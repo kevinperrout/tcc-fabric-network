@@ -42,13 +42,13 @@
     <div class="container">
       <div class="tabs">
         <button class="tab-button active" id="tab-btn-individual" onclick="trocarAba('individual')">
-          Consulta Individual do Paciente
+          Consulta individual do paciente
         </button>
         <button class="tab-button" id="tab-btn-geral" onclick="trocarAba('geral')">
-          Consulta da Fila Geral por Data
+          Consulta da lista geral por data
         </button>
         <button class="tab-button" id="tab-btn-pseudonimo" onclick="trocarAba('pseudonimo')">
-          Gerador de Pseudônimo (LGPD)
+          Gerador de pseudônimo (LGPD)
         </button>
       </div>
     </div>
@@ -146,7 +146,8 @@
                 <span id="res-status-badge" class="badge badge-lg">ATIVO</span>
                 <span id="res-posicao-info" class="posicao-text">Posição: <strong>-</strong></span>
                 <!-- Abre a transação do último evento (o que deixou o paciente nesta situação) -->
-                <a id="res-ver-blockchain" class="btn btn-chip hidden" target="_blank" rel="noopener">Ver na blockchain</a>
+                <a id="res-ver-blockchain" class="btn btn-chip hidden" target="_blank" rel="noopener">Ver na
+                  blockchain</a>
               </div>
             </div>
             <div class="text-right">
@@ -228,7 +229,8 @@
       <div class="panel-header">
         <div>
           <h2>Reconstrução da Lista de Espera por Data</h2>
-          <p class="subtitle">Audite o estado global da fila de transplantes em qualquer data histórica retroativa com posições calculadas por tempo de espera.</p>
+          <p class="subtitle">Audite o estado global da fila de transplantes em qualquer data histórica retroativa com
+            posições calculadas por tempo de espera.</p>
         </div>
       </div>
 
@@ -295,14 +297,16 @@
         <div class="aviso-snt-card">
           <strong>Aviso sobre o Critério de Posição:</strong>
           A posição é relativa e considera apenas o tempo de espera, que no SNT é usado como critério de desempate.
-          A chamada para transplante é definida pelo SNT a cada doador, conforme diversos critérios, como compatibilidade biológica e gravidade clínica.
+          A chamada para transplante é definida pelo SNT a cada doador, conforme diversos critérios, como
+          compatibilidade biológica e gravidade clínica.
         </div>
 
         <!-- Tabela da Lista Reconstruída -->
         <div class="card table-card">
           <div class="table-card-header">
-            <h3>Lista de Espera na Data</h3>
-            <span class="table-subtitle">Posições derivadas deterministicamente no ledger a partir da data de inclusão e histórico do paciente</span>
+            <h3>Fila de Espera por Data</h3>
+            <span class="table-subtitle">Posições derivadas deterministicamente no ledger a partir da data de inclusão e
+              histórico do paciente</span>
           </div>
           <div class="table-responsive">
             <table class="table" id="tabela-fila">
@@ -311,6 +315,7 @@
                   <th style="width: 120px;">Posição por Espera</th>
                   <th style="width: 130px;">Tempo em Lista</th>
                   <th>Pseudônimo do Paciente</th>
+                  <th style="width: 110px;">CET Origem</th>
                   <th style="width: 130px;">Status</th>
                   <th style="width: 150px;">Último Evento</th>
                   <th style="width: 110px;">Ação</th>

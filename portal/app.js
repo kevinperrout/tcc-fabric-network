@@ -7,8 +7,8 @@
  */
 
 // Define URL base da API
-const API_URL = (window.location.port === '3000') 
-  ? window.location.origin 
+const API_URL = (window.location.port === '3000')
+  ? window.location.origin
   : 'http://localhost:3000';
 
 // Exemplos pré-configurados do Simulador (Cenários v1.2 da Seção 4.4 do TCC)
@@ -71,18 +71,39 @@ async function verificarStatusApi() {
       const dados = await res.json();
       statusDot.className = 'status-dot online';
       modoFabricReal = dados.modo === 'FABRIC_REAL';
-      const modoDesc = dados.modo === 'CHAINCODE_FALSO_MEMORIA' 
-        ? 'API Online (Modo Simulação v1.2)' 
+      const modoDesc = dados.modo === 'CHAINCODE_FALSO_MEMORIA'
+        ? 'API Online (Modo Simulação v1.2)'
         : 'API Online (Fabric Real)';
       statusText.textContent = modoDesc;
     } else {
       throw new Error(`HTTP ${res.status}`);
     }
   } catch (err) {
-    statusDot.className = 'status-dot offline';
-    statusText.textContent = 'API Indisponível (porta 3000)';
+    marcarApiOffline();
   }
 }
+
+// Atualiza o indicador visual no topo quando o serviço cai
+function marcarApiOffline() {
+  const statusContainer = document.getElementById('node-status');
+  if (!statusContainer) return;
+  const statusDot = statusContainer.querySelector('.status-dot');
+  const statusText = document.getElementById('node-status-text');
+  if (statusDot) statusDot.className = 'status-dot offline';
+  if (statusText) statusText.textContent = 'Serviço Indisponível';
+}
+
+// Transforma erros técnicos de rede em mensagens claras e amigáveis para o usuário
+function tratarMensagemErro(err) {
+  if (!err) return 'Ocorreu um erro inesperado ao carregar as informações.';
+  const texto = String(err.message || err);
+  if (/failed to fetch|networkerror|load failed|net::err/i.test(texto)) {
+    marcarApiOffline();
+    return 'Serviço temporariamente indisponível. Não foi possível consultar as informações no momento. Por favor, tente novamente em instantes.';
+  }
+  return texto;
+}
+
 
 // ============================================================================
 // Navegação por Abas
@@ -135,7 +156,7 @@ async function consultarPaciente(event) {
     }
 
     const res = await fetch(url);
-    const dados = await res.json();
+    const dados = await res.json().catch(() => ({}));
 
     if (!res.ok) {
       throw new Error(dados.mensagem || dados.erro || `Erro HTTP ${res.status}`);
@@ -143,7 +164,7 @@ async function consultarPaciente(event) {
 
     renderizarHistoricoIndividual(dados, dataLimite);
   } catch (err) {
-    mostrarErroIndividual(err.message);
+    mostrarErroIndividual(tratarMensagemErro(err));
   } finally {
     document.getElementById('loading-individual').classList.add('hidden');
   }
@@ -209,7 +230,7 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
   } else {
     dados.eventos.forEach(evt => {
       const tr = document.createElement('tr');
-      
+
       let badgeTipoClass = 'badge-ativo';
       if (evt.tipo === 'SUSPENSAO') badgeTipoClass = 'badge-suspenso';
       if (evt.tipo === 'REMOCAO') badgeTipoClass = 'badge-removido';
@@ -263,7 +284,7 @@ function mostrarErroIndividual(msg) {
 }
 
 // ============================================================================
-// Aba 2: Consulta da Fila Geral por Data
+// Aba 2: Consulta da lista geral por Data
 // ============================================================================
 async function consultarFilaGeral(event) {
   if (event) event.preventDefault();
@@ -280,7 +301,7 @@ async function consultarFilaGeral(event) {
 
   try {
     const res = await fetch(`${API_URL}/lista?data=${encodeURIComponent(dataFila)}`);
-    const dados = await res.json();
+    const dados = await res.json().catch(() => ({}));
 
     if (!res.ok) {
       throw new Error(dados.mensagem || dados.erro || `Erro HTTP ${res.status}`);
@@ -288,7 +309,7 @@ async function consultarFilaGeral(event) {
 
     renderizarFilaGeral(dados);
   } catch (err) {
-    mostrarErroGeral(err.message);
+    mostrarErroGeral(tratarMensagemErro(err));
   } finally {
     document.getElementById('loading-geral').classList.add('hidden');
   }
@@ -308,7 +329,7 @@ function renderizarFilaGeral(dados) {
   tbody.innerHTML = '';
 
   if (!dados.pacientes || dados.pacientes.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="6" class="text-center" style="padding: 2rem;">Nenhum paciente registrado na lista nesta data.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding: 2rem;">Nenhum paciente registrado na lista nesta data.</td></tr>`;
   } else {
     dados.pacientes.forEach(p => {
       let badgeClass = 'badge-ativo';
@@ -327,8 +348,8 @@ function renderizarFilaGeral(dados) {
       // Removido saiu da fila: o tempo em lista deixa de contar (mostra "-")
       const tempoEspera = p.status === 'REMOVIDO' ? '-' : calcularTempoEmLista(p.dataInclusao, dataRef);
       const pseudonimoCurto = p.paciente.substring(0, 24) + '...';
-      const statusDesc = p.status === 'REMOVIDO' && p.motivoRemocao 
-        ? `${p.status} (${p.motivoRemocao})` 
+      const statusDesc = p.status === 'REMOVIDO' && p.motivoRemocao
+        ? `${p.status} (${p.motivoRemocao})`
         : p.status;
 
       const tr = document.createElement('tr');
@@ -338,6 +359,7 @@ function renderizarFilaGeral(dados) {
         <td>
           <code class="font-mono" style="font-size: 0.85rem;" title="${p.paciente}">${pseudonimoCurto}</code>
         </td>
+        <td><span class="badge badge-cet">${p.cet || '-'}</span></td>
         <td><span class="badge ${badgeClass}">${statusDesc}</span></td>
         <td><small class="text-muted font-mono">${p.ultimoEvento || '-'}</small></td>
         <td>

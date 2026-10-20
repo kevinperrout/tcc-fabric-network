@@ -3,7 +3,7 @@ export const especificacaoSwagger = {
   openapi: '3.0.0',
   info: {
     title: 'API SNT-Fabric — Camada de Rastreabilidade e Auditoria',
-    version: '1.2.0',
+    version: '1.3.0',
     description: `
 **Trabalho de Conclusão de Curso (TCC 2) — Sistemas de Informação (CEFET/RJ)**  
 **Autores:** Kevin Perrout & Vinicius Maçulo  
@@ -14,11 +14,12 @@ O sistema oficial do SNT continua operando normalmente; quando uma movimentaçã
 o SNT dispara uma chamada HTTP para esta API, que valida as regras de negócio e persiste o evento 
 de forma imutável na rede blockchain **Hyperledger Fabric**.
 
-**Atualização v1.2:**
-- Remoção do tipo \`MUDANCA_POSICAO\` e do campo \`posicao\` nos eventos de entrada.
-- A posição passa a ser **calculada por tempo de espera** (\`dataInclusao\`) diretamente no ledger.
-- Whitelist estrita de campos para conformidade com a LGPD.
-- Validação rigorosa de datas ISO 8601 UTC com milissegundos sem tolerância a datas impossíveis.
+**Atualizações v1.3 & Fase 2:**
+- Ligação da API à rede Hyperledger Fabric real (Fase 2) com chaveamento transparente via \`ledger.ts\`.
+- Novas rotas de auditoria e verificação direta na blockchain (\`/fabric/...\`) integradas ao \`qscc\` e \`configtxlator\`.
+- Regras de integridade estritas e códigos de erro oficiais (\`DADOS_INVALIDOS\`, \`CET_NAO_AUTORIZADA\`, \`EVENTO_DUPLICADO\`, \`TRANSICAO_INVALIDA\`).
+- Posição calculada deterministicamente por tempo de espera (\`dataInclusao\`) diretamente do ledger.
+- Whitelist estrita de campos para conformidade com a LGPD e validação rigorosa de datas ISO 8601 UTC.
     `,
   },
   servers: [
@@ -450,6 +451,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
               type: 'object',
               properties: {
                 paciente: { type: 'string' },
+                cet: { type: 'string', example: 'CET-RJ' },
                 status: { type: 'string', example: 'ATIVO' },
                 posicao: { type: 'integer', nullable: true, example: 1 },
                 motivoRemocao: { type: 'string', nullable: true },

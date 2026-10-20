@@ -134,6 +134,13 @@ docker compose down
 
 Por padrão a API usa o chaincode falso em memória. Para gravar e consultar na rede Hyperledger Fabric:
 
+> **Dica (Atalho 1-Comando):** Para rodar todos os passos acima de uma vez só (subir rede, instalar chaincode, subir API e rodar os 100 eventos), use o atalho:
+> ```bash
+> bash network/iniciar-rede-teste.sh
+> # Ou sem disparar os 100 eventos: bash network/iniciar-rede-teste.sh --sem-simulador
+> # Para parar tudo: bash network/parar-rede-teste.sh
+> ```
+
 ```bash
 # 1. Rede no ar e chaincode instalado (ver network/README.md)
 bash network/subir-rede.sh
@@ -146,8 +153,10 @@ docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d --build 
 curl http://localhost:3000/health
 
 # 4. Enviar os 100 eventos do simulador para a rede (cada evento espera o bloco, cerca de 2 s)
+docker compose build simulador
 docker compose -f docker-compose.yml -f docker-compose.fabric.yml run --rm simulador
 ```
+
 
 O `docker-compose.fabric.yml`:
 - coloca a API na rede Docker do Fabric (`fabric_test`), onde cada peer é encontrado pelo nome;

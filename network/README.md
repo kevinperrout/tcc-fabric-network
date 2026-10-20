@@ -44,6 +44,8 @@ Os comandos são rodados na pasta do repositório.
 | `bash network/instalar-fabric.sh` | Baixa o fabric-samples no commit fixado, os programas e as imagens do Fabric. |
 | `bash network/subir-rede.sh` | Derruba a rede anterior (se houver) e sobe a rede das três organizações do zero. |
 | `bash network/instalar-chaincode.sh` | Compila, testa e instala o chaincode `movimentacao` nas três organizações, com a política `AND(SNT, OR(CET-RJ, CET-SP))`. Rodar de novo depois de mudar o código atualiza o chaincode. |
+| `bash network/iniciar-rede-teste.sh` | **Atalho completo:** sobe a rede, instala o chaincode, sobe a API real e roda o simulador em um único comando. Aceita `--sem-simulador` para não disparar os 100 eventos de simulação. |
+| `bash network/parar-rede-teste.sh` | **Atalho de encerramento:** desliga os contêineres da API/configtxlator e derruba toda a rede Fabric. |
 | `bash network/derrubar-rede.sh` | Desliga a rede e apaga certificados e ledgers. |
 
 Num computador novo, a ordem é:

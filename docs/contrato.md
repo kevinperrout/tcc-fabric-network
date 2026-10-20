@@ -112,6 +112,7 @@ O chaincode falso da API (`fabricFalso.ts`) segue as mesmas regras e os mesmos c
 [
   {
     "paciente": "7f3a91c4e2b0a1d4f8b2c9e7a6d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5",
+    "cet": "CET-RJ",
     "status": "ATIVO",
     "posicao": 1,
     "motivoRemocao": null,
@@ -188,6 +189,7 @@ Retorna a lista de espera reconstruída na data informada, com as posições cal
       "pacientes": [
         {
           "paciente": "7f3a91c4e2b0...",
+          "cet": "CET-RJ",
           "status": "ATIVO",
           "posicao": 1,
           "motivoRemocao": null,
