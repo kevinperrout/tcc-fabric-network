@@ -145,6 +145,8 @@
               <div class="status-badge-container">
                 <span id="res-status-badge" class="badge badge-lg">ATIVO</span>
                 <span id="res-posicao-info" class="posicao-text">Posição: <strong>-</strong></span>
+                <!-- Abre a transação do último evento (o que deixou o paciente nesta situação) -->
+                <a id="res-ver-blockchain" class="btn btn-chip hidden" target="_blank" rel="noopener">Ver na blockchain</a>
               </div>
             </div>
             <div class="text-right">
@@ -191,6 +193,26 @@
                 <!-- Inserido dinamicamente via JavaScript -->
               </tbody>
             </table>
+          </div>
+          <div id="nota-blockchain" class="table-subtitle nota-blockchain hidden">
+            <p>
+              "Ver na blockchain" abre a transação como ela está guardada no peer do SNT, convertida para JSON
+              pelo configtxlator (ferramenta oficial do Hyperledger Fabric), sem nenhuma alteração. Para conferir
+              que é o mesmo evento da linha do tempo, procure no JSON (Ctrl+F):
+            </p>
+            <ul>
+              <li><code>tx_id</code>: igual ao txId do evento;</li>
+              <li><code>writes</code>: as chaves gravadas trazem o pseudônimo e o ID do evento
+                (<code>PAC#&lt;pseudônimo&gt;#&lt;ID do evento&gt;</code>);</li>
+              <li><code>mspid</code>: a organização que assinou (Org1MSP = CET-RJ, Org2MSP = CET-SP);
+                os endossos vêm da CET e do SNT (Org3MSP);</li>
+              <li><code>validationCode</code>: 0 significa transação válida.</li>
+            </ul>
+            <p>
+              O tipo da movimentação e o motivo ficam dentro dos valores gravados, que o Fabric guarda em bytes
+              e o configtxlator mostra em base64. Em "bloco" aparece o bloco inteiro, com o hash do bloco anterior
+              (<code>previous_hash</code>).
+            </p>
           </div>
         </div>
 

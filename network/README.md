@@ -53,6 +53,7 @@ Num computador novo, a ordem é:
 3. `verificar-ambiente.sh` de novo
 4. `subir-rede.sh`
 5. `instalar-chaincode.sh`
+6. ligar a API à rede (seção "Executando com a rede Fabric real" do README principal)
 
 O `instalar-chaincode.sh` precisa do Node.js 18 ou mais novo (para compilar o TypeScript). Na primeira instalação, o contêiner do chaincode baixa as bibliotecas do npm, então o Docker precisa de acesso à internet.
 

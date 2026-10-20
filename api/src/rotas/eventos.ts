@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { config } from '../config';
 import { validarEvento, validarDataIsoUtc, Evento } from '../validacao';
-import { fabricFalso } from '../fabricFalso';
+import { ledger } from '../ledger';
 
 export const rotasEventos = Router();
 
@@ -59,14 +59,7 @@ rotasEventos.post('/eventos', async (req: Request, res: Response): Promise<void>
 
   try {
     // 3. Gravacao no ledger (usa o chaincode falso na Fase 1 ou o Fabric real na Fase 2)
-    let resultado: { txId: string; timestamp: string };
-
-    if (config.usarFabricFalso) {
-      resultado = fabricFalso.registrarMovimentacao(evento, cetIdentificada);
-    } else {
-      // Chamada real ao Fabric sera conectada na Fase 2
-      throw new Error('Conexao com rede Fabric real ainda nao configurada');
-    }
+    const resultado = await ledger.registrarMovimentacao(evento, cetIdentificada);
 
     // 4. Resposta 201 Created com o txId gerado
     res.status(201).json({

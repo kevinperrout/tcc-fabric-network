@@ -1,6 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { config } from '../config';
-import { fabricFalso } from '../fabricFalso';
+import { ledger } from '../ledger';
 import { validarDataConsulta, pseudonimoValido } from '../validacao';
 
 export const rotasConsultas = Router();
@@ -39,13 +38,8 @@ rotasConsultas.get(
     }
 
     try {
-      let resultado;
-
-      if (config.usarFabricFalso) {
-        resultado = fabricFalso.linhaDoTempo(pseudonimo, dataNormalizada);
-      } else {
-        throw new Error('Conexao com rede Fabric real ainda nao configurada');
-      }
+      // Na rede real, quem responde e o peer do SNT (ver fabricReal.ts)
+      const resultado = await ledger.linhaDoTempo(pseudonimo, dataNormalizada);
 
       if (!resultado) {
         res.status(404).json({
@@ -57,7 +51,8 @@ rotasConsultas.get(
 
       res.status(200).json(resultado);
     } catch (erro: any) {
-      res.status(500).json({
+      // 503 quando o peer nao respondeu (rede fora do ar); 500 nos outros casos
+      res.status(erro.codigo === 'REDE_INDISPONIVEL' ? 503 : 500).json({
         erro: 'Erro interno ao consultar historico',
         mensagem: erro.message,
       });
@@ -89,17 +84,12 @@ rotasConsultas.get('/lista', async (req: Request, res: Response): Promise<void> 
   }
 
   try {
-    let resultado;
-
-    if (config.usarFabricFalso) {
-      resultado = fabricFalso.listaNaData(checagem.normalizada!);
-    } else {
-      throw new Error('Conexao com rede Fabric real ainda nao configurada');
-    }
+    const resultado = await ledger.listaNaData(checagem.normalizada!);
 
     res.status(200).json(resultado);
   } catch (erro: any) {
-    res.status(500).json({
+    // 503 quando o peer nao respondeu (rede fora do ar); 500 nos outros casos
+    res.status(erro.codigo === 'REDE_INDISPONIVEL' ? 503 : 500).json({
       erro: 'Erro interno ao consultar lista na data',
       mensagem: erro.message,
     });

@@ -35,11 +35,26 @@ const EXEMPLOS_SIMULACAO = {
   }
 };
 
+// Fica true quando a API está ligada à rede Fabric real. Só nesse caso existem
+// blocos e transações de verdade para o botão "Ver na blockchain" mostrar.
+let modoFabricReal = false;
+let statusApiPronto = Promise.resolve();
+
+// Endereço da rota da API que mostra a transação como o peer do SNT guardou
+function linkDaTransacao(txId) {
+  return `${API_URL}/fabric/transacoes/${txId}`;
+}
+
+// O txId do Fabric é um SHA-256 em hexadecimal (64 caracteres)
+function txIdValido(txId) {
+  return typeof txId === 'string' && /^[0-9a-f]{64}$/.test(txId);
+}
+
 // ============================================================================
 // Inicialização
 // ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
-  verificarStatusApi();
+  statusApiPronto = verificarStatusApi();
   const inputDataLimite = document.getElementById('input-data-limite');
   if (inputDataLimite) inputDataLimite.value = '2026-04-01';
 });
@@ -55,6 +70,7 @@ async function verificarStatusApi() {
     if (res.ok) {
       const dados = await res.json();
       statusDot.className = 'status-dot online';
+      modoFabricReal = dados.modo === 'FABRIC_REAL';
       const modoDesc = dados.modo === 'CHAINCODE_FALSO_MEMORIA' 
         ? 'API Online (Modo Simulação v1.2)' 
         : 'API Online (Fabric Real)';
@@ -110,6 +126,9 @@ async function consultarPaciente(event) {
   document.getElementById('erro-individual').classList.add('hidden');
 
   try {
+    // Espera saber o modo da API (memória ou Fabric real) para decidir se mostra os botões
+    await statusApiPronto;
+
     let url = `${API_URL}/pacientes/${encodeURIComponent(pseudonimo)}/historico`;
     if (dataLimite) {
       url += `?data=${encodeURIComponent(dataLimite)}`;
@@ -170,6 +189,19 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
     : calcularTempoEmLista(dados.dataInclusao, dataLimite);
   totalEventos.textContent = dados.eventos ? dados.eventos.length : 0;
 
+  // Botão "Ver na blockchain" da situação atual: a situação é resultado do último evento
+  // até a data consultada, então o botão abre a transação desse evento.
+  const botaoSituacao = document.getElementById('res-ver-blockchain');
+  const ultimoEvento = dados.eventos && dados.eventos.length > 0 ? dados.eventos[dados.eventos.length - 1] : null;
+  if (modoFabricReal && ultimoEvento && txIdValido(ultimoEvento.txId)) {
+    botaoSituacao.href = linkDaTransacao(ultimoEvento.txId);
+    botaoSituacao.title = `Transação do evento #${ultimoEvento.sequencia} (${ultimoEvento.tipo}), que deixou o paciente nesta situação`;
+    botaoSituacao.classList.remove('hidden');
+  } else {
+    botaoSituacao.classList.add('hidden');
+  }
+  document.getElementById('nota-blockchain').classList.toggle('hidden', !modoFabricReal);
+
   // Renderiza a tabela de eventos (linha do tempo)
   tbody.innerHTML = '';
   if (!dados.eventos || dados.eventos.length === 0) {
@@ -195,14 +227,26 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
 
       const txAbrev = evt.txId ? evt.txId.substring(0, 20) + '...' : '-';
 
+      // Na rede real, cada evento ganha o botão que abre a sua transação e o link do bloco
+      const linksBlockchain = (modoFabricReal && txIdValido(evt.txId))
+        ? `<div class="links-blockchain">
+             <a class="btn btn-chip" href="${linkDaTransacao(evt.txId)}" target="_blank" rel="noopener">Ver na blockchain</a>
+             <a href="${linkDaTransacao(evt.txId)}/bloco" target="_blank" rel="noopener" title="Bloco inteiro que contém esta transação">bloco</a>
+           </div>`
+        : '';
+
       tr.innerHTML = `
         <td><strong>#${evt.sequencia}</strong></td>
         <td>${formatarDataHora(evt.dataOcorrencia)}</td>
         <td><span class="badge ${badgeTipoClass}">${evt.tipo}</span></td>
         <td><span class="badge badge-cet">${evt.cet}</span></td>
-        <td>${detalhesTexto}</td>
+        <td>
+          ${detalhesTexto}
+          <div class="id-evento">ID do evento: <code>${evt.idEventoOrigem || '-'}</code></div>
+        </td>
         <td>
           <span class="hash-cell" title="${evt.txId || ''}">${txAbrev}</span>
+          ${linksBlockchain}
         </td>
       `;
       tbody.appendChild(tr);

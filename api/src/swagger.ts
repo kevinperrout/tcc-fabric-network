@@ -40,6 +40,13 @@ de forma imutável na rede blockchain **Hyperledger Fabric**.
       name: 'Sistema',
       description: 'Healthcheck e monitoramento do modo de operação',
     },
+    {
+      name: 'Verificação na Blockchain',
+      description:
+        'Transações e blocos como estão guardados no peer do SNT. Os bytes vêm do qscc (chaincode de sistema do Fabric) ' +
+        'e são convertidos para JSON pelo configtxlator (ferramenta oficial do Fabric), sem alteração pela API. ' +
+        'Disponível apenas com a rede Fabric real (USAR_FABRIC_FALSO=false).',
+    },
   ],
   paths: {
     '/eventos': {
@@ -240,6 +247,87 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
               },
             },
           },
+        },
+      },
+    },
+    '/fabric/transacoes/{txId}': {
+      get: {
+        tags: ['Verificação na Blockchain'],
+        summary: 'Transação no ledger (JSON do configtxlator)',
+        description: 'Envelope assinado (proposta, endossos dos peers, leituras e escritas) e validationCode (0 = VALID).',
+        parameters: [{ name: 'txId', in: 'path', required: true, description: 'Identificador da transação (64 caracteres hexadecimais)', schema: { type: 'string', example: 'd51423f8a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c' } }],
+        responses: {
+          200: { description: 'OK', content: { 'application/json': { schema: { type: 'object' } } } },
+          400: { description: 'Parâmetro em formato inválido' },
+          404: { description: 'Não encontrado no ledger' },
+          503: { description: 'Rede Fabric indisponível ou API usando o chaincode falso' },
+        },
+      },
+    },
+    '/fabric/transacoes/{txId}/bruto': {
+      get: {
+        tags: ['Verificação na Blockchain'],
+        summary: 'Bytes originais da transação',
+        description: 'Arquivo .pb para conferir com: configtxlator proto_decode --type protos.ProcessedTransaction --input arquivo.pb',
+        parameters: [{ name: 'txId', in: 'path', required: true, description: 'Identificador da transação (64 caracteres hexadecimais)', schema: { type: 'string', example: 'd51423f8a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c' } }],
+        responses: {
+          200: { description: 'OK', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } },
+          400: { description: 'Parâmetro em formato inválido' },
+          404: { description: 'Não encontrado no ledger' },
+          503: { description: 'Rede Fabric indisponível ou API usando o chaincode falso' },
+        },
+      },
+    },
+    '/fabric/transacoes/{txId}/bloco': {
+      get: {
+        tags: ['Verificação na Blockchain'],
+        summary: 'Bloco que contém a transação',
+        description: 'Bloco inteiro (common.Block) com cabeçalho, transações e metadados.',
+        parameters: [{ name: 'txId', in: 'path', required: true, description: 'Identificador da transação (64 caracteres hexadecimais)', schema: { type: 'string', example: 'd51423f8a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c' } }],
+        responses: {
+          200: { description: 'OK', content: { 'application/json': { schema: { type: 'object' } } } },
+          400: { description: 'Parâmetro em formato inválido' },
+          404: { description: 'Não encontrado no ledger' },
+          503: { description: 'Rede Fabric indisponível ou API usando o chaincode falso' },
+        },
+      },
+    },
+    '/fabric/blocos/{numero}': {
+      get: {
+        tags: ['Verificação na Blockchain'],
+        summary: 'Bloco pelo número',
+        description: 'Cabeçalho (number, previous_hash, data_hash), transações e metadados (códigos de validação).',
+        parameters: [{ name: 'numero', in: 'path', required: true, description: 'Número do bloco (0 = bloco de criação do canal)', schema: { type: 'integer', example: 9 } }],
+        responses: {
+          200: { description: 'OK', content: { 'application/json': { schema: { type: 'object' } } } },
+          400: { description: 'Parâmetro em formato inválido' },
+          404: { description: 'Não encontrado no ledger' },
+          503: { description: 'Rede Fabric indisponível ou API usando o chaincode falso' },
+        },
+      },
+    },
+    '/fabric/blocos/{numero}/bruto': {
+      get: {
+        tags: ['Verificação na Blockchain'],
+        summary: 'Bytes originais do bloco',
+        description: 'Arquivo .pb para conferir com: configtxlator proto_decode --type common.Block --input arquivo.pb',
+        parameters: [{ name: 'numero', in: 'path', required: true, description: 'Número do bloco (0 = bloco de criação do canal)', schema: { type: 'integer', example: 9 } }],
+        responses: {
+          200: { description: 'OK', content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } } },
+          400: { description: 'Parâmetro em formato inválido' },
+          404: { description: 'Não encontrado no ledger' },
+          503: { description: 'Rede Fabric indisponível ou API usando o chaincode falso' },
+        },
+      },
+    },
+    '/fabric/canal': {
+      get: {
+        tags: ['Verificação na Blockchain'],
+        summary: 'Altura do canal',
+        description: 'Quantidade de blocos do canal e hash do último bloco (common.BlockchainInfo).',
+        responses: {
+          200: { description: 'OK', content: { 'application/json': { schema: { type: 'object' } } } },
+          503: { description: 'Rede Fabric indisponível ou API usando o chaincode falso' },
         },
       },
     },

@@ -3,6 +3,7 @@ import swaggerUi from 'swagger-ui-express';
 import { config } from './config';
 import { rotasEventos } from './rotas/eventos';
 import { rotasConsultas } from './rotas/consultas';
+import { rotasBlockchain } from './rotas/blockchain';
 import { especificacaoSwagger } from './swagger';
 
 import path from 'path';
@@ -57,6 +58,8 @@ app.get('/health', (req, res) => {
 
 app.use(rotasEventos);
 app.use(rotasConsultas);
+// Botao "Ver na blockchain": transacoes e blocos como o peer do SNT guardou
+app.use(rotasBlockchain);
 
 if (process.env.NODE_ENV !== 'test') {
   app.listen(config.porta, () => {

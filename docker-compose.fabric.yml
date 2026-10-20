@@ -1,0 +1,46 @@
+# Liga a API à rede Hyperledger Fabric real (em vez do chaincode falso em memória).
+#
+# Este arquivo é usado JUNTO com o docker-compose.yml e só muda o que for preciso:
+#   docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d --build api
+#
+# Antes, a rede precisa estar no ar com o chaincode instalado:
+#   bash network/subir-rede.sh
+#   bash network/instalar-chaincode.sh
+#
+# Se a rede for derrubada e subida de novo, os certificados mudam: reinicie a API depois.
+
+services:
+  api:
+    environment:
+      - USAR_FABRIC_FALSO=false
+      # Pasta "organizations" da test-network, montada dentro do contêiner (só leitura)
+      - FABRIC_ORGANIZACOES_DIR=/fabric/organizations
+      # Dentro da rede Docker do Fabric, cada peer é encontrado pelo próprio nome
+      - PEER_ENDPOINT_RJ=peer0.org1.example.com:7051
+      - PEER_ENDPOINT_SP=peer0.org2.example.com:9051
+      - PEER_ENDPOINT_SNT=peer0.org3.example.com:11051
+      - CONFIGTXLATOR_URL=http://configtxlator:7059
+    volumes:
+      # Certificados e chaves das organizações. Ficam fora do repositório e nunca vão para o Git.
+      # Por padrão é o fabric-samples ao lado do repositório (~/tcc2/fabric-samples).
+      - ${FABRIC_ORGANIZACOES_DIR:-../fabric-samples/test-network/organizations}:/fabric/organizations:ro
+    networks:
+      - snt-network
+      - fabric_test
+    depends_on:
+      - configtxlator
+
+  # Ferramenta oficial do Fabric que transforma os bytes de um bloco em JSON.
+  # Usada pelo botão "Ver na blockchain" do portal (rotas /fabric da API).
+  configtxlator:
+    image: hyperledger/fabric-tools:2.5.16
+    container_name: snt-configtxlator
+    restart: unless-stopped
+    command: configtxlator start --hostname 0.0.0.0 --port 7059
+    networks:
+      - snt-network
+
+networks:
+  # Rede Docker criada pela test-network (network.sh up). Já existe, não é criada aqui.
+  fabric_test:
+    external: true

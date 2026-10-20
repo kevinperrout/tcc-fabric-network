@@ -130,6 +130,59 @@ docker compose down
 
 ---
 
+## Executando com a rede Fabric real
+
+Por padrão a API usa o chaincode falso em memória. Para gravar e consultar na rede Hyperledger Fabric:
+
+```bash
+# 1. Rede no ar e chaincode instalado (ver network/README.md)
+bash network/subir-rede.sh
+bash network/instalar-chaincode.sh
+
+# 2. API ligada à rede (o segundo arquivo troca só o que muda)
+docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d --build api
+
+# 3. Conferir: o modo deve ser FABRIC_REAL
+curl http://localhost:3000/health
+
+# 4. Enviar os 100 eventos do simulador para a rede (cada evento espera o bloco, cerca de 2 s)
+docker compose -f docker-compose.yml -f docker-compose.fabric.yml run --rm simulador
+```
+
+O `docker-compose.fabric.yml`:
+- coloca a API na rede Docker do Fabric (`fabric_test`), onde cada peer é encontrado pelo nome;
+- monta a pasta `fabric-samples/test-network/organizations` (certificados e chaves) **só para leitura**. Essa pasta fica fora do repositório e nunca vai para o Git;
+- sobe o `configtxlator` (imagem oficial `hyperledger/fabric-tools`), usado pelo botão "Ver na blockchain".
+
+Quem assina cada operação:
+
+| Operação | Identidade | Peer usado |
+|---|---|---|
+| `POST /eventos` com token da CET-RJ | `User1` da Org1MSP (CET-RJ) | `peer0.org1`, endosso da CET-RJ e do SNT |
+| `POST /eventos` com token da CET-SP | `User1` da Org2MSP (CET-SP) | `peer0.org2`, endosso da CET-SP e do SNT |
+| Consultas do portal e `/fabric/...` | `User1` da Org3MSP (SNT) | `peer0.org3` |
+
+Se a rede for derrubada e subida de novo, os certificados mudam: reinicie a API (`docker compose -f docker-compose.yml -f docker-compose.fabric.yml restart api`).
+
+### Botão "Ver na blockchain"
+
+Com a rede real, cada evento da linha do tempo do portal (e a situação atual do paciente) tem o botão **Ver na blockchain**. Ele abre `/fabric/transacoes/<txId>`, que mostra a transação como está guardada no peer do SNT:
+
+1. a API pede a transação ao peer pelo `qscc` (chaincode de sistema que já vem em todo peer);
+2. o `configtxlator`, ferramenta oficial do Fabric, converte os bytes em JSON;
+3. a API devolve esse JSON sem alterar nada.
+
+No JSON aparecem o `tx_id`, o canal, a data, quem assinou (`mspid`), os endossos dos peers, as chaves gravadas e o `validationCode` (0 = transação válida). Para conferir sem depender da API, baixe os bytes originais e converta com a ferramenta do Fabric (o programa `configtxlator` fica em `fabric-samples/bin`):
+
+```bash
+curl -o tx.pb http://localhost:3000/fabric/transacoes/<txId>/bruto
+configtxlator proto_decode --type protos.ProcessedTransaction --input tx.pb
+```
+
+Num Fabric permissionado o navegador não fala direto com o peer: o peer só aceita gRPC com uma identidade emitida pela CA de uma organização do canal. Por isso a API, com a identidade do SNT, faz esse papel e só repassa o que o peer devolveu.
+
+---
+
 ## Executando Localmente (Sem Docker)
 
 ### 1. API REST
@@ -183,6 +236,12 @@ A especificação completa está documentada em `docs/contrato.md` e no Swagger 
 | `POST` | `/eventos` | `Bearer <token>` | Grava uma movimentação no ledger (retorna HTTP 201). Recusa duplicatas com HTTP 409 |
 | `GET` | `/pacientes/:pseudonimo/historico` | Aberto | Histórico de movimentações e status do paciente até data limite |
 | `GET` | `/lista?data=AAAA-MM-DD` | Aberto | Lista de pacientes ordenada na data informada |
+| `GET` | `/fabric/transacoes/:txId` | Aberto | Transação como está no peer do SNT (JSON do `configtxlator`). Só com a rede real |
+| `GET` | `/fabric/transacoes/:txId/bloco` | Aberto | Bloco que contém a transação |
+| `GET` | `/fabric/transacoes/:txId/bruto` | Aberto | Bytes originais da transação (`.pb`) |
+| `GET` | `/fabric/blocos/:numero` | Aberto | Bloco pelo número (com `previous_hash` e `data_hash`) |
+| `GET` | `/fabric/blocos/:numero/bruto` | Aberto | Bytes originais do bloco (`.pb`) |
+| `GET` | `/fabric/canal` | Aberto | Altura do canal e hash do último bloco |
 
 ---
 
