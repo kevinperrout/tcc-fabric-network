@@ -53,8 +53,8 @@ tcc-fabric-network/
 ├── api/            # API REST em Express/TypeScript e integracao Fabric Gateway
 ├── simulador/      # Simulador de eventos de movimentacao do SNT
 ├── portal/         # Interface web para consulta publica de pacientes e lista
-├── network/        # Configuracao da rede Fabric, CA e Orderer (Pessoa A)
-├── chaincode/      # Smart contract de movimentacao em TypeScript (Pessoa A)
+├── network/        # Configuracao da rede Fabric, CA e Orderer
+├── chaincode/      # Smart contract de movimentacao em TypeScript
 └── docs/           # Contrato de interfaces e integracao entre camadas
 ```
 
@@ -62,11 +62,11 @@ tcc-fabric-network/
 
 | Módulo | Descrição | Responsável |
 |---|---|---|
-| Rede Fabric (`lista-espera`) | Topologia da rede com 3 organizações, peers, orderer Raft e Fabric CA | Vinicius Maçulo (Pessoa A) |
-| Chaincode `movimentacao` | Smart contract para validação de autoria e persistência no CouchDB | Vinicius Maçulo (Pessoa A) |
-| API REST Central | Ingestão de eventos, autenticação de CETs e interface com o gateway Fabric | Kevin Perrout (Pessoa B) |
-| Simulador do SNT | Geração de cenários de movimentação e envio com validação de idempotência | Kevin Perrout (Pessoa B) |
-| Portal de Consulta | Interface web para consulta de status por pseudônimo e por data | Kevin Perrout (Pessoa B) |
+| Rede Fabric (`lista-espera`) | Topologia da rede com 3 organizações, peers, orderer Raft e Fabric CA | Vinicius Maçulo |
+| Chaincode `movimentacao` | Smart contract para validação de autoria e persistência no CouchDB | Vinicius Maçulo |
+| API REST Central | Ingestão de eventos, autenticação de CETs e interface com o gateway Fabric | Kevin Perrout |
+| Simulador do SNT | Geração de cenários de movimentação e envio com validação de idempotência | Kevin Perrout |
+| Portal de Consulta | Interface web para consulta de status por pseudônimo e por data | Kevin Perrout |
 | Contrato de Integração | Especificação formal de dados e interfaces em `docs/contrato.md` | Ambos |
 
 ---

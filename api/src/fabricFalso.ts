@@ -83,7 +83,7 @@ export class FabricFalso {
         (evento.tipo === 'REATIVACAO' && statusAtual === 'SUSPENSO') ||
         (evento.tipo === 'REMOCAO' && (statusAtual === 'ATIVO' || statusAtual === 'SUSPENSO'));
       if (!permitido) {
-        throw this.erro('TRANSICAO_INVALIDA', `${evento.tipo} nao permitido para paciente com status ${statusAtual}`);
+        throw this.erro('TRANSICAO_INVALIDA', `evento de ${evento.tipo} nao permitido para paciente com status ${statusAtual}`);
       }
       if (evento.cet !== cetDoPaciente) {
         throw this.erro('TRANSICAO_INVALIDA', `paciente pertence a ${cetDoPaciente}, que fez a inclusao`);

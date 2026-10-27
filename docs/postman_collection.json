@@ -1,27 +1,11 @@
 {
   "info": {
+    "_postman_id": "92afd57d-f454-44d0-918f-f3d333cf0e5a",
     "name": "SNT - Eventos (Fabric)",
     "description": "Simulação de inclusão de eventos por CET (contrato v1.3).",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "41408808"
   },
-  "variable": [
-    {
-      "key": "baseUrl",
-      "value": "http://localhost:3000"
-    },
-    {
-      "key": "tokenRJ",
-      "value": "token-cet-rj-secreto-dev"
-    },
-    {
-      "key": "tokenSP",
-      "value": "token-cet-sp-secreto-dev"
-    },
-    {
-      "key": "pacienteFixo",
-      "value": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
-    }
-  ],
   "item": [
     {
       "name": "1. Inclusão - CET-RJ (id fixo, 201 na 1ª vez)",
@@ -73,19 +57,23 @@
             "eventos"
           ]
         }
-      }
+      },
+      "response": []
     },
     {
-      "name": "2. Inclusão - CET-RJ (novo paciente a cada envio)",
+      "name": "2. Inclusão - CET-RJ (CPF na aba Params -> HMAC)",
       "event": [
         {
           "listen": "prerequest",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "const randomId = 'PAC-RJ-' + Date.now() + '-' + Math.random();",
-              "const hash = CryptoJS.SHA256(randomId).toString();",
-              "pm.variables.set('pacienteRJ', hash);"
+              "const segredo = pm.variables.get('segredoHMAC') || 'segredo-criptografico-snt-tcc-2026';",
+              "const cpfParam = pm.request.url.query.get('cpf');",
+              "const identificador = (cpfParam && cpfParam.trim()) ? cpfParam.trim() : ('PAC-RJ-' + Date.now());",
+              "const hash = CryptoJS.HmacSHA256(identificador, segredo).toString();",
+              "pm.variables.set('pacienteRJ', hash);",
+              "try { pm.request.removeQueryParams(['cpf']); } catch(e) {}"
             ]
           }
         },
@@ -94,10 +82,14 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
-              "pm.test('Status GRAVADO', function () {",
-              "  pm.expect(pm.response.json().status).to.eql('GRAVADO');",
-              "});"
+              "pm.test('Status 201 (ou 422 se duplicado)', function () {",
+              "  pm.expect([201, 422]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 201) {",
+              "  pm.test('Status GRAVADO', function () {",
+              "    pm.expect(pm.response.json().status).to.eql('GRAVADO');",
+              "  });",
+              "}"
             ]
           }
         }
@@ -124,27 +116,38 @@
           }
         },
         "url": {
-          "raw": "{{baseUrl}}/eventos",
+          "raw": "{{baseUrl}}/eventos?cpf=123.456.789-00",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
             "eventos"
+          ],
+          "query": [
+            {
+              "key": "cpf",
+              "value": "123.456.789-00",
+              "description": "CPF. O Pre-request script aplica HMAC-SHA256 e o remove da URL."
+            }
           ]
         }
-      }
+      },
+      "response": []
     },
     {
-      "name": "3. Inclusão - CET-SP (novo paciente a cada envio)",
+      "name": "3. Inclusão - CET-SP (CPF na aba Params -> HMAC)",
       "event": [
         {
           "listen": "prerequest",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "const randomId = 'PAC-SP-' + Date.now() + '-' + Math.random();",
-              "const hash = CryptoJS.SHA256(randomId).toString();",
-              "pm.variables.set('pacienteSP', hash);"
+              "const segredo = pm.variables.get('segredoHMAC') || 'segredo-criptografico-snt-tcc-2026';",
+              "const cpfParam = pm.request.url.query.get('cpf');",
+              "const identificador = (cpfParam && cpfParam.trim()) ? cpfParam.trim() : ('PAC-SP-' + Date.now());",
+              "const hash = CryptoJS.HmacSHA256(identificador, segredo).toString();",
+              "pm.variables.set('pacienteSP', hash);",
+              "try { pm.request.removeQueryParams(['cpf']); } catch(e) {}"
             ]
           }
         },
@@ -153,7 +156,14 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status 201', function () { pm.response.to.have.status(201); });"
+              "pm.test('Status 201 (ou 422 se duplicado)', function () {",
+              "  pm.expect([201, 422]).to.include(pm.response.code);",
+              "});",
+              "if (pm.response.code === 201) {",
+              "  pm.test('Status GRAVADO', function () {",
+              "    pm.expect(pm.response.json().status).to.eql('GRAVADO');",
+              "  });",
+              "}"
             ]
           }
         }
@@ -180,19 +190,26 @@
           }
         },
         "url": {
-          "raw": "{{baseUrl}}/eventos",
+          "raw": "{{baseUrl}}/eventos?cpf=123.456.789-00",
           "host": [
             "{{baseUrl}}"
           ],
           "path": [
             "eventos"
+          ],
+          "query": [
+            {
+              "key": "cpf",
+              "value": "123.456.789-00",
+              "description": "CPF. O Pre-request script aplica HMAC-SHA256 e o remove da URL."
+            }
           ]
         }
-      }
+      },
+      "response": []
     },
     {
       "name": "4. Erro esperado - Duplicado (409 Conflict)",
-      "description": "Execute depois da requisição 1. Reenvia o mesmo idEventoOrigem.",
       "event": [
         {
           "listen": "test",
@@ -234,7 +251,8 @@
             "eventos"
           ]
         }
-      }
+      },
+      "response": []
     },
     {
       "name": "5. Erro esperado - Paciente não pseudonimizado (400, LGPD)",
@@ -279,7 +297,8 @@
             "eventos"
           ]
         }
-      }
+      },
+      "response": []
     },
     {
       "name": "6. Erro esperado - Campo fora do contrato (400)",
@@ -324,7 +343,26 @@
             "eventos"
           ]
         }
-      }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "tokenRJ",
+      "value": "token-cet-rj-secreto-dev"
+    },
+    {
+      "key": "tokenSP",
+      "value": "token-cet-sp-secreto-dev"
+    },
+    {
+      "key": "pacienteFixo",
+      "value": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
     }
   ]
 }

@@ -221,7 +221,7 @@ export function conferirIntegridade(evento: Evento, estado: EstadoPaciente | nul
     (evento.tipo === 'REATIVACAO' && estado.status === 'SUSPENSO') ||
     (evento.tipo === 'REMOCAO' && (estado.status === 'ATIVO' || estado.status === 'SUSPENSO'));
   if (!permitido) {
-    throw erro('TRANSICAO_INVALIDA', `${evento.tipo} não é permitido para paciente ${estado.status}`);
+    throw erro('TRANSICAO_INVALIDA', `evento de ${evento.tipo} não é permitido para paciente ${estado.status}`);
   }
 
   // Regra 5: só a CET que incluiu o paciente pode movimentá-lo
