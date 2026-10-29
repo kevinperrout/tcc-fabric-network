@@ -19,6 +19,7 @@ Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **CEFET/RJ
 - **Rede Permissionada:** Três organizações consorciadas no canal `lista-espera`: Org1 (CET-RJ), Org2 (CET-SP) e Org3 (SNT Nacional como auditor).
 - **Privacidade e LGPD:** Pacientes identificados exclusivamente por pseudônimos criptográficos (HMAC-SHA256). Dados pessoais sensíveis não trafegam e não são gravados na blockchain.
 - **Consultas Temporais Determinísticas:** Reconstrução do estado exato da lista e da posição do paciente em qualquer data passada via consultas de histórico.
+- **Portal de Auditoria e Transparência:** Interface web com auditoria temporal, filtro por CET (CET-RJ e CET-SP), filtro por órgão, busca direta por RGCT ou pseudônimo e botão de cópia rápida.
 - **Política de Endosso:** Transações submetidas pelas CETs exigem validação e endosso mandatório do SNT (`AND('Org3MSP.peer', OR('Org1MSP.peer','Org2MSP.peer'))`).
 - **Integração Não-Invasiva:** Atua como camada auxiliar receptora das movimentações já registradas pelo sistema legado do SNT.
 
@@ -33,7 +34,7 @@ Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **CEFET/RJ
  │     fictícias)      │                                    │      TypeScript)       │
  └─────────────────────┘                                    └───────────┬────────────┘
                                                                         │ Fabric Gateway SDK
- ┌─────────────────────┐   GET /pacientes/:id/historico                 │ (@hyperledger/fabric-gateway)
+ ┌─────────────────────┐   GET /pacientes/:pseudonimo/historico         │ (@hyperledger/fabric-gateway)
  │   Portal Público    │   GET /lista?data=...                          ▼
  │  (Consulta Cidadão) │ ─────────────────────────────────> ┌────────────────────────┐
  └─────────────────────┘                                    │  Rede Fabric (Canal)   │
@@ -55,7 +56,7 @@ tcc-fabric-network/
 ├── portal/         # Interface web para consulta publica de pacientes e lista
 ├── network/        # Configuracao da rede Fabric, CA e Orderer
 ├── chaincode/      # Smart contract de movimentacao em TypeScript
-└── docs/           # Contrato de interfaces e integracao entre camadas
+└── docs/           # Contrato de interfaces (contrato.md) e Coleção Postman (postman_collection.json)
 ```
 
 ### Divisão de Responsabilidades
@@ -132,7 +133,7 @@ docker compose down
 
 ## Executando com a rede Fabric real
 
-Por padrão a API usa o chaincode falso em memória. Para gravar e consultar na rede Hyperledger Fabric:
+Por padrão a API executa com o chaincode em memória para testes (`fabricTestes.ts`). Para gravar e consultar na rede Hyperledger Fabric real:
 
 > **Dica (Atalho 1-Comando):** Para rodar todos os passos acima de uma vez só (subir rede, instalar chaincode, subir API e rodar os 100 eventos), use o atalho:
 > ```bash
@@ -197,8 +198,8 @@ Num Fabric permissionado o navegador não fala direto com o peer: o peer só ace
 ### 1. API REST
 
 A API possui dois modos de execução no arquivo `.env`:
-- `USAR_FABRIC_FALSO=true`: Executa com ledger simulado em memória (desenvolvimento e testes locais).
-- `USAR_FABRIC_FALSO=false`: Conecta aos peers da rede Fabric via gRPC com TLS e certificados X.509.
+- `USAR_FABRIC_TESTES=true` (ou `USAR_FABRIC_FALSO=true`): Executa com ledger em memória para testes rápidos e desenvolvimento (`fabricTestes.ts`).
+- `USAR_FABRIC_TESTES=false` (ou `USAR_FABRIC_FALSO=false`): Conecta aos peers da rede Fabric via gRPC com TLS e certificados X.509 (`fabric.ts`).
 
 ```bash
 cd api
@@ -218,6 +219,8 @@ Para rodar os testes de integração de rotas:
 ```bash
 npm run test:rotas
 ```
+
+A coleção completa de requisições para o **Postman** (com 21 chamadas estruturadas em pastas e testes automatizados) está em `docs/postman_collection.json`.
 
 ### 2. Simulador do SNT
 
