@@ -51,7 +51,7 @@ app.get('/docs', (req, res) => res.redirect('/api-docs'));
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'ONLINE',
-    modo: config.usarFabricTestes ? 'CHAINCODE_TESTES_MEMORIA' : 'FABRIC',
+    modo: config.usarFabricTestes ? 'CHAINCODE_TESTES_MEMORIA' : 'FABRIC_REAL',
     horario: new Date().toISOString(),
   });
 });
