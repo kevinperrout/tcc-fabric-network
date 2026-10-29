@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { gerar100EventosCoerentes } from './cenarios';
 import { calcularPseudonimo } from './pseudonimo';
 import { validarEvento } from '../../api/src/validacao';
-import { FabricFalso } from '../../api/src/fabricFalso';
+import { FabricTestes } from '../../api/src/fabricTestes';
 
 test('deve calcular pseudonimos determinísticos e seguros com HMAC', () => {
   const segredo = 'segredo-teste-123';
@@ -80,10 +80,10 @@ test('deve gerar exatamente 100 eventos coerentes sob o contrato v1.2', () => {
   }
 });
 
-test('FabricFalso deve derivar posicoes unicas de 1 a 24 para os pacientes ativos ao final', () => {
+test('FabricTestes deve derivar posicoes unicas de 1 a 24 para os pacientes ativos ao final', () => {
   const segredo = 'segredo-teste-123';
   const eventos = gerar100EventosCoerentes(segredo);
-  const fabric = new FabricFalso();
+  const fabric = new FabricTestes();
 
   for (const evento of eventos) {
     fabric.registrarMovimentacao(evento, evento.cet);

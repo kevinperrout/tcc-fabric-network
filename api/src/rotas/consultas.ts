@@ -38,7 +38,7 @@ rotasConsultas.get(
     }
 
     try {
-      // Na rede real, quem responde e o peer do SNT (ver fabricReal.ts)
+      // Na rede Fabric, quem responde e o peer do SNT (ver fabric.ts)
       const resultado = await ledger.linhaDoTempo(pseudonimo, dataNormalizada);
 
       if (!resultado) {

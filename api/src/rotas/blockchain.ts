@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { config } from '../config';
-import { fabricReal } from '../fabricReal';
+import { fabric } from '../fabric';
 import { decodificar, TipoProtobuf } from '../configtxlator';
 
 // Rotas do botao "Ver na blockchain" do portal.
@@ -55,12 +55,12 @@ async function responder(
   }
 }
 
-// Estas rotas so funcionam com a rede real. Com o chaincode falso nao existe bloco para mostrar.
+// Estas rotas so funcionam com a rede real. Com o chaincode de testes nao existe bloco para mostrar.
 rotasBlockchain.use('/fabric', (req: Request, res: Response, next) => {
-  if (config.usarFabricFalso) {
+  if (config.usarFabricTestes) {
     res.status(503).json({
       erro: 'Disponivel apenas com a rede Fabric real',
-      mensagem: 'A API esta usando o chaincode falso em memoria (USAR_FABRIC_FALSO=true)',
+      mensagem: 'A API esta usando o chaincode em memoria para testes (USAR_FABRIC_TESTES=true)',
     });
     return;
   }
@@ -92,21 +92,21 @@ function numeroValido(req: Request, res: Response): string | null {
 rotasBlockchain.get('/fabric/transacoes/:txId', async (req, res) => {
   const txId = txIdValido(req, res);
   if (!txId) return;
-  await responder(res, () => fabricReal.transacaoPorId(txId), 'protos.ProcessedTransaction', `transacao-${txId}.pb`, false);
+  await responder(res, () => fabric.transacaoPorId(txId), 'protos.ProcessedTransaction', `transacao-${txId}.pb`, false);
 });
 
 // GET /fabric/transacoes/:txId/bruto -> bytes originais da transacao (download)
 rotasBlockchain.get('/fabric/transacoes/:txId/bruto', async (req, res) => {
   const txId = txIdValido(req, res);
   if (!txId) return;
-  await responder(res, () => fabricReal.transacaoPorId(txId), 'protos.ProcessedTransaction', `transacao-${txId}.pb`, true);
+  await responder(res, () => fabric.transacaoPorId(txId), 'protos.ProcessedTransaction', `transacao-${txId}.pb`, true);
 });
 
 // GET /fabric/transacoes/:txId/bloco -> o bloco inteiro onde a transacao esta
 rotasBlockchain.get('/fabric/transacoes/:txId/bloco', async (req, res) => {
   const txId = txIdValido(req, res);
   if (!txId) return;
-  await responder(res, () => fabricReal.blocoDaTransacao(txId), 'common.Block', `bloco-da-transacao-${txId}.pb`, false);
+  await responder(res, () => fabric.blocoDaTransacao(txId), 'common.Block', `bloco-da-transacao-${txId}.pb`, false);
 });
 
 // GET /fabric/blocos/:numero -> um bloco pelo numero (cabecalho com previous_hash e data_hash,
@@ -114,17 +114,17 @@ rotasBlockchain.get('/fabric/transacoes/:txId/bloco', async (req, res) => {
 rotasBlockchain.get('/fabric/blocos/:numero', async (req, res) => {
   const numero = numeroValido(req, res);
   if (!numero) return;
-  await responder(res, () => fabricReal.blocoPorNumero(numero), 'common.Block', `bloco-${numero}.pb`, false);
+  await responder(res, () => fabric.blocoPorNumero(numero), 'common.Block', `bloco-${numero}.pb`, false);
 });
 
 // GET /fabric/blocos/:numero/bruto -> bytes originais do bloco (download)
 rotasBlockchain.get('/fabric/blocos/:numero/bruto', async (req, res) => {
   const numero = numeroValido(req, res);
   if (!numero) return;
-  await responder(res, () => fabricReal.blocoPorNumero(numero), 'common.Block', `bloco-${numero}.pb`, true);
+  await responder(res, () => fabric.blocoPorNumero(numero), 'common.Block', `bloco-${numero}.pb`, true);
 });
 
 // GET /fabric/canal -> altura do canal (quantidade de blocos) e hash do ultimo bloco
 rotasBlockchain.get('/fabric/canal', async (req, res) => {
-  await responder(res, () => fabricReal.infoDoCanal(), 'common.BlockchainInfo', 'canal.pb', false);
+  await responder(res, () => fabric.infoDoCanal(), 'common.BlockchainInfo', 'canal.pb', false);
 });

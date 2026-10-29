@@ -7,7 +7,7 @@
     "dev": "tsx watch src/servidor.ts",
     "build": "tsc",
     "start": "node dist/servidor.js",
-    "test": "tsx --test src/validacao.test.ts src/fabricReal.test.ts",
+    "test": "tsx --test src/validacao.test.ts src/fabric.test.ts",
     "test:rotas": "node testar-rotas.js"
   },
   "dependencies": {

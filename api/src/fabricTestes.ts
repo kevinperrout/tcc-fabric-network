@@ -19,7 +19,7 @@ export interface EstadoPaciente {
   dataInclusao: string;
 }
 
-export class FabricFalso {
+export class FabricTestes {
   // Armazena todos os eventos por idEventoOrigem para garantir idempotencia (chave unica)
   private eventosPorId = new Map<string, EventoGravado>();
 
@@ -363,5 +363,8 @@ export class FabricFalso {
   }
 }
 
-// Instancia singleton do chaincode falso em memoria
-export const fabricFalso = new FabricFalso();
+// Instancia singleton do chaincode em memoria para testes/desenvolvimento
+export const fabricTestes = new FabricTestes();
+
+// Aliases para retrocompatibilidade
+export { FabricTestes as FabricFalso, fabricTestes as fabricFalso };

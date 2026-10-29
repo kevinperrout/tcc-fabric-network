@@ -17,8 +17,9 @@ export const config = {
   // Porta HTTP onde o servidor Express vai escutar
   porta: Number(process.env.PORT) || 3000,
 
-  // Flag que define se usamos o chaincode em memoria ou a rede Fabric real
-  usarFabricFalso: process.env.USAR_FABRIC_FALSO !== 'false',
+  // Flag que define se usamos o chaincode em memoria para testes ou a rede Fabric
+  usarFabricTestes: process.env.USAR_FABRIC_TESTES === 'false' || process.env.USAR_FABRIC_FALSO === 'false' ? false : true,
+  get usarFabricFalso() { return this.usarFabricTestes; },
 
   // Tokens simples para autenticar cada Central Estadual de Transplantes
   tokenCetRj: process.env.TOKEN_CET_RJ || 'token-cet-rj-secreto-dev',

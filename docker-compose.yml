@@ -9,6 +9,7 @@ services:
       - "3000:3000"
     environment:
       - PORT=3000
+      - USAR_FABRIC_TESTES=true
       - USAR_FABRIC_FALSO=true
       - TOKEN_CET_RJ=token-cet-rj-secreto-dev
       - TOKEN_CET_SP=token-cet-sp-secreto-dev

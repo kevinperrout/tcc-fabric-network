@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validarEvento, validarDataIsoUtc, validarDataConsulta, pseudonimoValido, Evento } from './validacao';
-import { FabricFalso } from './fabricFalso';
+import { FabricTestes } from './fabricTestes';
 
 // Pseudonimos de teste no formato do contrato v1.3 (64 caracteres hexadecimais)
 const PAC_A = 'a'.repeat(64);
@@ -99,8 +99,8 @@ test('validarDataConsulta deve validar queries como /lista?data=...', () => {
   assert.equal(validarDataConsulta('2026-02-30').valida, false);
 });
 
-test('FabricFalso v1.4 deve calcular posicao por tempo de espera deterministica por orgao', () => {
-  const fabric = new FabricFalso();
+test('FabricTestes v1.4 deve calcular posicao por tempo de espera deterministica por orgao', () => {
+  const fabric = new FabricTestes();
 
   // Paciente A (RIM) incluído mais cedo
   fabric.registrarMovimentacao(
@@ -212,8 +212,8 @@ test('FabricFalso v1.4 deve calcular posicao por tempo de espera deterministica 
   assert.equal(pB3?.posicao, 2);
 });
 
-test('FabricFalso deve recusar evento se CET do token for diferente da CET do evento', () => {
-  const fabric = new FabricFalso();
+test('FabricTestes deve recusar evento se CET do token for diferente da CET do evento', () => {
+  const fabric = new FabricTestes();
   const evento = {
     idEventoOrigem: 'SNT-0010',
     paciente: PAC_C,
@@ -285,20 +285,20 @@ function eventoA(campos: Partial<Evento>): Evento {
 }
 
 // Confere se a gravacao foi recusada com o codigo esperado
-function recusaCom(fabric: FabricFalso, evento: Evento, codigo: string) {
+function recusaCom(fabric: FabricTestes, evento: Evento, codigo: string) {
   assert.throws(
     () => fabric.registrarMovimentacao(evento, evento.cet),
     (err: any) => err.codigo === codigo && err.message.startsWith(`${codigo}:`)
   );
 }
 
-test('FabricFalso deve recusar evento de paciente ainda nao incluido', () => {
-  const fabric = new FabricFalso();
+test('FabricTestes deve recusar evento de paciente ainda nao incluido', () => {
+  const fabric = new FabricTestes();
   recusaCom(fabric, eventoA({ tipo: 'SUSPENSAO' }), 'TRANSICAO_INVALIDA');
 });
 
-test('FabricFalso deve recusar transicoes impossiveis e nada depois da REMOCAO', () => {
-  const fabric = new FabricFalso();
+test('FabricTestes deve recusar transicoes impossiveis e nada depois da REMOCAO', () => {
+  const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({}), 'CET-RJ');
 
   // REATIVACAO de quem esta ATIVO
@@ -311,15 +311,15 @@ test('FabricFalso deve recusar transicoes impossiveis e nada depois da REMOCAO',
   recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0104', tipo: 'SUSPENSAO', sequencia: 3, dataOcorrencia: '2026-01-13T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
 });
 
-test('FabricFalso deve recusar evento de CET diferente da que fez a inclusao', () => {
-  const fabric = new FabricFalso();
+test('FabricTestes deve recusar evento de CET diferente da que fez a inclusao', () => {
+  const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({}), 'CET-RJ');
   // CET-SP tentando suspender paciente da CET-RJ (token e evento da CET-SP)
   recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0105', tipo: 'SUSPENSAO', cet: 'CET-SP', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
 });
 
-test('FabricFalso deve recusar sequencia pulada e data voltando no tempo', () => {
-  const fabric = new FabricFalso();
+test('FabricTestes deve recusar sequencia pulada e data voltando no tempo', () => {
+  const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({}), 'CET-RJ');
   // Sequencia 3 sem a 2
   recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0106', tipo: 'SUSPENSAO', sequencia: 3, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
@@ -327,15 +327,15 @@ test('FabricFalso deve recusar sequencia pulada e data voltando no tempo', () =>
   recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0107', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-01-09T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
 });
 
-test('FabricFalso deve recusar orgao diferente do cadastrado na inclusao (Regra 8)', () => {
-  const fabric = new FabricFalso();
+test('FabricTestes deve recusar orgao diferente do cadastrado na inclusao (Regra 8)', () => {
+  const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({ orgao: 'RIM' }), 'CET-RJ');
   // Tentando suspender com orgao FIGADO
   recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0108', tipo: 'SUSPENSAO', orgao: 'FIGADO', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'DADOS_INVALIDOS');
 });
 
-test('FabricFalso deve recusar duplicado com o codigo EVENTO_DUPLICADO na mensagem', () => {
-  const fabric = new FabricFalso();
+test('FabricTestes deve recusar duplicado com o codigo EVENTO_DUPLICADO na mensagem', () => {
+  const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({}), 'CET-RJ');
   recusaCom(fabric, eventoA({}), 'EVENTO_DUPLICADO');
 });

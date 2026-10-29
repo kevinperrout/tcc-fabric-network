@@ -51,7 +51,7 @@ app.get('/docs', (req, res) => res.redirect('/api-docs'));
 app.get('/health', (req, res) => {
   res.status(200).json({
     status: 'ONLINE',
-    modo: config.usarFabricFalso ? 'CHAINCODE_FALSO_MEMORIA' : 'FABRIC_REAL',
+    modo: config.usarFabricTestes ? 'CHAINCODE_TESTES_MEMORIA' : 'FABRIC',
     horario: new Date().toISOString(),
   });
 });
@@ -64,7 +64,7 @@ app.use(rotasBlockchain);
 if (process.env.NODE_ENV !== 'test') {
   app.listen(config.porta, () => {
     console.log(`[API] Servidor ativo na porta ${config.porta}`);
-    console.log(`[API] Modo: ${config.usarFabricFalso ? 'Simulacao (memoria)' : 'Fabric Real'}`);
+    console.log(`[API] Modo: ${config.usarFabricTestes ? 'Simulacao (memoria)' : 'Fabric'}`);
     console.log(`[API] Documentacao Swagger: http://localhost:${config.porta}/api-docs`);
   });
 }

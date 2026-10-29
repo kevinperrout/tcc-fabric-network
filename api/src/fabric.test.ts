@@ -2,7 +2,7 @@
 // Os textos abaixo sao iguais aos que o peer devolveu nos testes com a rede de verdade.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { traduzirErro, nomeDoStatus } from './fabricReal';
+import { traduzirErro, nomeDoStatus } from './fabric';
 
 // Imita o erro da biblioteca fabric-gateway: mensagem principal + lista "details" de cada peer
 function erroDoGateway(code: number, message: string, detalhes: string[]) {

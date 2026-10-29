@@ -29,7 +29,7 @@ const CODIGOS_DO_CHAINCODE = ['DADOS_INVALIDOS', 'CET_NAO_AUTORIZADA', 'EVENTO_D
 const GRPC_INDISPONIVEL = 14; // UNAVAILABLE
 const GRPC_TEMPO_ESGOTADO = 4; // DEADLINE_EXCEEDED
 
-// Erro com o campo "codigo", no mesmo formato do fabricFalso. As rotas escolhem o HTTP por ele.
+// Erro com o campo "codigo", no mesmo formato do fabricTestes. As rotas escolhem o HTTP por ele.
 export interface ErroLedger extends Error {
   codigo: string;
 }
@@ -141,7 +141,7 @@ function contrato(org: OrganizacaoFabric): Contract {
 const decodificador = new TextDecoder();
 
 // ---------------------------------------------------------------------------
-// Funcoes do chaincode "movimentacao" (mesma interface do fabricFalso)
+// Funcoes do chaincode "movimentacao" (mesma interface do fabricTestes)
 // ---------------------------------------------------------------------------
 
 // Grava uma movimentacao. A CET do token escolhe qual usuario assina.
@@ -202,7 +202,7 @@ async function linhaDoTempo(pseudonimo: string, dataLimiteISO?: string): Promise
 
 async function listaNaData(dataISO: string, orgaoFiltro?: string): Promise<any> {
   // O chaincode devolve so o array de pacientes (contrato v1.4, secao 3.3).
-  // A API envelopa no formato da rota GET /lista, igual ao fabricFalso.
+  // A API envelopa no formato da rota GET /lista, igual ao fabricTestes.
   const args = orgaoFiltro ? [dataISO, orgaoFiltro] : [dataISO, ''];
   const pacientes = (await consultarComoSnt('ListaNaData', args)) ?? [];
   return {
@@ -231,7 +231,7 @@ async function consultarQscc(funcao: string, ...argumentos: string[]): Promise<U
   }
 }
 
-export const fabricReal = {
+export const fabric = {
   registrarMovimentacao,
   linhaDoTempo,
   listaNaData,
@@ -244,3 +244,6 @@ export const fabricReal = {
   // Altura do canal e hash do ultimo bloco
   infoDoCanal: () => consultarQscc('GetChainInfo'),
 };
+
+// Alias para retrocompatibilidade
+export const fabricReal = fabric;

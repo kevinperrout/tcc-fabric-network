@@ -70,10 +70,10 @@ async function verificarStatusApi() {
     if (res.ok) {
       const dados = await res.json();
       statusDot.className = 'status-dot online';
-      modoFabricReal = dados.modo === 'FABRIC_REAL';
-      const modoDesc = dados.modo === 'CHAINCODE_FALSO_MEMORIA'
-        ? 'API Online (Modo Simulação v1.2)'
-        : 'API Online (Fabric Real)';
+      modoFabricReal = dados.modo === 'FABRIC' || dados.modo === 'FABRIC_REAL';
+      const modoDesc = (dados.modo === 'CHAINCODE_FALSO_MEMORIA' || dados.modo === 'CHAINCODE_TESTES_MEMORIA')
+        ? 'API Online (Modo Simulação)'
+        : 'API Online (Fabric)';
       statusText.textContent = modoDesc;
     } else {
       throw new Error(`HTTP ${res.status}`);

@@ -107,7 +107,7 @@ Toda mensagem de erro do chaincode começa com um código fixo seguido de `:`. A
 | `EVENTO_DUPLICADO:` | 3 | `409 Conflict` |
 | `TRANSICAO_INVALIDA:` | 4 a 7 | `422 Unprocessable Entity` |
 
-O chaincode falso da API (`fabricFalso.ts`) segue as mesmas regras e os mesmos códigos.
+O chaincode em memória para testes da API (`fabricTestes.ts`) segue as mesmas regras e os mesmos códigos.
 
 ### 3.3 Estrutura de Retorno `PacienteEstado` (devolvido por `ListaNaData`):
 
