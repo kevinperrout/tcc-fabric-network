@@ -101,10 +101,10 @@
         <div class="form-row">
           <div class="form-group form-group-grow">
             <label for="input-pseudonimo">
-              Identificador Criptográfico do Paciente (Pseudônimo SHA-256)
+              Identificador do Paciente (RGCT ou Pseudônimo)
             </label>
             <input type="text" id="input-pseudonimo" name="pseudonimo" class="form-control font-mono"
-              placeholder="Ex: 7f3a91c4e2b0a1d4f8b2c9e7a6d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5" required>
+              placeholder="PACIENTE-SIM-C1-1, RGCT ou hash" required>
           </div>
           <div class="form-group form-group-date">
             <label for="input-data-limite">
@@ -119,7 +119,8 @@
           </div>
         </div>
         <div class="form-hint-row">
-          <span class="form-hint">Deixe em branco para consultar até o momento presente.</span>
+          <span class="form-hint">Informe o <strong>RGCT</strong> (número do registro do paciente no SNT) ou o
+            <strong>pseudônimo criptográfico de 64 caracteres</strong>.</span>
         </div>
       </form>
 
@@ -248,7 +249,7 @@
             </label>
             <input type="date" id="input-data-fila" name="dataFila" class="form-control" value="2026-03-15" required>
           </div>
-          <div class="form-group" style="min-width: 180px;">
+          <div class="form-group" style="min-width: 170px;">
             <label for="select-filtro-orgao">
               Filtrar por Órgão
             </label>
@@ -260,6 +261,16 @@
               <option value="PULMAO">Pulmão</option>
               <option value="PANCREAS">Pâncreas</option>
               <option value="CORNEA">Córnea</option>
+            </select>
+          </div>
+          <div class="form-group" style="min-width: 150px;">
+            <label for="select-filtro-cet">
+              Filtrar por CET
+            </label>
+            <select id="select-filtro-cet" name="cet" class="form-control" onchange="aplicarFiltroCet()">
+              <option value="">Todas as CETs</option>
+              <option value="CET-RJ">CET-RJ</option>
+              <option value="CET-SP">CET-SP</option>
             </select>
           </div>
           <div class="form-group form-group-submit">
@@ -338,7 +349,7 @@
                   <th style="width: 100px;">CET Origem</th>
                   <th style="width: 130px;">Status</th>
                   <th style="width: 140px;">Último Evento</th>
-                  <th style="width: 100px;">Ação</th>
+                  <th style="width: 170px;">Ação</th>
                 </tr>
               </thead>
               <tbody id="tbody-fila">

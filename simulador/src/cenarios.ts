@@ -57,10 +57,11 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   // =========================================================================
   // CENÁRIO 1: Inclusão simples (12 pacientes -> 12 eventos)
   // Pacientes incluídos na fila que permanecem aguardando ativamente por tempo de espera.
+  // Distribuídos em pares para que cada órgão tenha pacientes na CET-RJ e na CET-SP.
   // =========================================================================
   for (let i = 1; i <= 12; i++) {
-    const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
-    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % ORGAOS_SIMULACAO.length];
+    const cet: CetOrigem = i % 2 === 1 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[Math.floor((i - 1) / 2) % ORGAOS_SIMULACAO.length];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C1-${i}`, segredo);
     const dataInclusao = formatarDataUTC(2026, 1, 10 + i, 9, 30);
 
@@ -80,8 +81,8 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   // Paciente entra -> e suspenso por quadro clinico temporario -> recupera-se e e reativado
   // =========================================================================
   for (let i = 1; i <= 8; i++) {
-    const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
-    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % ORGAOS_SIMULACAO.length];
+    const cet: CetOrigem = i % 2 === 1 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[Math.floor((i - 1) / 2) % ORGAOS_SIMULACAO.length];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C2-${i}`, segredo);
     const dataInclusao = formatarDataUTC(2026, 1, 2 + i, 8, 0);
     const dataSuspensao = adicionarDias(dataInclusao, 15 + i * 2, 4);
@@ -124,8 +125,8 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   // 4 pacientes C3B (4 eventos: Inc + Susp + Reat + Susp) = 16 eventos
   // =========================================================================
   for (let i = 1; i <= 4; i++) {
-    const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
-    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % 4];
+    const cet: CetOrigem = i % 2 === 1 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[Math.floor((i - 1) / 2)];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C3A-${i}`, segredo);
     const d1 = formatarDataUTC(2026, 2, 1 + i, 11, 0);
     const d2 = adicionarDias(d1, 8);
@@ -143,8 +144,8 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   }
 
   for (let i = 1; i <= 4; i++) {
-    const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
-    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % 4];
+    const cet: CetOrigem = i % 2 === 1 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[2 + Math.floor((i - 1) / 2)];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C3B-${i}`, segredo);
     const d1 = formatarDataUTC(2026, 2, 6 + i, 14, 0);
     const d2 = adicionarDias(d1, 7);
@@ -165,8 +166,8 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   // 4 pacientes C4B (4 eventos: Inc + Susp + Reat + Remocao) = 16 eventos (2 transplantes, 2 obitos)
   // =========================================================================
   for (let i = 1; i <= 4; i++) {
-    const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
-    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % 4];
+    const cet: CetOrigem = i % 2 === 1 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[Math.floor((i - 1) / 2)];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C4A-${i}`, segredo);
     const d1 = formatarDataUTC(2026, 3, 1 + i, 9, 0);
     const d2 = adicionarDias(d1, 7);
@@ -181,8 +182,8 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   }
 
   for (let i = 1; i <= 4; i++) {
-    const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
-    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % 4];
+    const cet: CetOrigem = i % 2 === 1 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[2 + Math.floor((i - 1) / 2)];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C4B-${i}`, segredo);
     const d1 = formatarDataUTC(2026, 3, 5 + i, 10, 0);
     const d2 = adicionarDias(d1, 10);

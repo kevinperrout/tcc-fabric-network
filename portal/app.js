@@ -130,14 +130,46 @@ function preencherExemplo(chave) {
   consultarPaciente();
 }
 
+const SEGREDO_HMAC_PADRAO = 'segredo-criptografico-snt-tcc-2026';
+
+// Calcula o HMAC-SHA256 no próprio navegador (Web Crypto API + Fallback)
+async function calcularHmacNavegador(id, segredo = SEGREDO_HMAC_PADRAO) {
+  let hashHex = '';
+  if (window.crypto && window.crypto.subtle && typeof window.crypto.subtle.importKey === 'function') {
+    try {
+      const encoder = new TextEncoder();
+      const keyData = encoder.encode(segredo);
+      const messageData = encoder.encode(id);
+      const cryptoKey = await window.crypto.subtle.importKey(
+        'raw',
+        keyData,
+        { name: 'HMAC', hash: 'SHA-256' },
+        false,
+        ['sign']
+      );
+      const signature = await window.crypto.subtle.sign('HMAC', cryptoKey, messageData);
+      const hashArray = Array.from(new Uint8Array(signature));
+      hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    } catch (err) {
+      console.warn('Falha no Web Crypto API, usando fallback:', err);
+    }
+  }
+
+  if (!hashHex && typeof window.calcularHmacSha256Puro === 'function') {
+    hashHex = window.calcularHmacSha256Puro(segredo, id);
+  }
+
+  return hashHex;
+}
+
 async function consultarPaciente(event) {
   if (event) event.preventDefault();
 
-  const pseudonimo = document.getElementById('input-pseudonimo').value.trim();
+  const entrada = document.getElementById('input-pseudonimo').value.trim();
   const dataLimite = document.getElementById('input-data-limite').value;
 
-  if (!pseudonimo) {
-    mostrarErroIndividual('Por favor, informe o pseudônimo do paciente.');
+  if (!entrada) {
+    mostrarErroIndividual('Por favor, informe o RGCT, identificador ou pseudônimo do paciente.');
     return;
   }
 
@@ -150,6 +182,16 @@ async function consultarPaciente(event) {
     // Espera saber o modo da API (memória ou Fabric real) para decidir se mostra os botões
     await statusApiPronto;
 
+    // Se o usuário digitou um identificador real / RGCT (não é hash de 64 hex),
+    // calcula o pseudônimo criptográfico HMAC localmente no navegador (LGPD)
+    let pseudonimo = entrada;
+    if (!/^[0-9a-fA-F]{64}$/.test(entrada)) {
+      pseudonimo = await calcularHmacNavegador(entrada);
+      if (!pseudonimo) {
+        throw new Error('Não foi possível calcular o pseudônimo criptográfico para este identificador.');
+      }
+    }
+
     let url = `${API_URL}/pacientes/${encodeURIComponent(pseudonimo)}/historico`;
     if (dataLimite) {
       url += `?data=${encodeURIComponent(dataLimite)}`;
@@ -159,6 +201,9 @@ async function consultarPaciente(event) {
     const dados = await res.json().catch(() => ({}));
 
     if (!res.ok) {
+      if (res.status === 404) {
+        throw new Error('Paciente não encontrado. Nenhum registro localizado para este identificador até a data informada.');
+      }
       throw new Error(dados.mensagem || dados.erro || `Erro HTTP ${res.status}`);
     }
 
@@ -297,6 +342,9 @@ function mostrarErroIndividual(msg) {
 // ============================================================================
 // Aba 2: Consulta da lista geral por Data
 // ============================================================================
+// Armazena o último resultado da consulta de fila para filtragem instantânea por CET sem novo fetch
+let ultimoResultadoFila = null;
+
 async function consultarFilaGeral(event) {
   if (event) event.preventDefault();
 
@@ -313,6 +361,8 @@ async function consultarFilaGeral(event) {
   try {
     const selectOrgao = document.getElementById('select-filtro-orgao');
     const orgaoFiltro = selectOrgao ? selectOrgao.value : '';
+    const selectCet = document.getElementById('select-filtro-cet');
+    const cetFiltro = selectCet ? selectCet.value : '';
 
     let url = `${API_URL}/lista?data=${encodeURIComponent(dataFila)}`;
     if (orgaoFiltro) {
@@ -326,7 +376,8 @@ async function consultarFilaGeral(event) {
       throw new Error(dados.mensagem || dados.erro || `Erro HTTP ${res.status}`);
     }
 
-    renderizarFilaGeral(dados);
+    ultimoResultadoFila = dados;
+    renderizarFilaGeral(dados, cetFiltro);
   } catch (err) {
     mostrarErroGeral(tratarMensagemErro(err));
   } finally {
@@ -334,11 +385,28 @@ async function consultarFilaGeral(event) {
   }
 }
 
-function renderizarFilaGeral(dados) {
+// Aplica o filtro de CET instantaneamente sobre o resultado atual
+function aplicarFiltroCet() {
+  const selectCet = document.getElementById('select-filtro-cet');
+  const cetFiltro = selectCet ? selectCet.value : '';
+  if (ultimoResultadoFila) {
+    renderizarFilaGeral(ultimoResultadoFila, cetFiltro);
+  } else {
+    consultarFilaGeral();
+  }
+}
+
+function renderizarFilaGeral(dados, cetFiltro = '') {
   // Corrige os campos vindos do Contrato v1.2: usa dados.dataConsulta
   const dataRef = dados.dataConsulta || dados.data || '';
   document.getElementById('metric-data').textContent = formatarDataSimples(dataRef);
-  document.getElementById('metric-total').textContent = dados.totalPacientes || 0;
+
+  let pacientes = dados.pacientes || [];
+  if (cetFiltro) {
+    pacientes = pacientes.filter(p => p.cet === cetFiltro);
+  }
+
+  document.getElementById('metric-total').textContent = pacientes.length;
 
   let ativos = 0;
   let suspensos = 0;
@@ -347,10 +415,12 @@ function renderizarFilaGeral(dados) {
   const tbody = document.getElementById('tbody-fila');
   tbody.innerHTML = '';
 
-  if (!dados.pacientes || dados.pacientes.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding: 2rem;">Nenhum paciente registrado na lista nesta data${dados.orgaoFiltro ? ` para o órgão ${dados.orgaoFiltro}` : ''}.</td></tr>`;
+  if (pacientes.length === 0) {
+    const descOrgao = dados.orgaoFiltro ? ` para o órgão ${dados.orgaoFiltro}` : '';
+    const descCet = cetFiltro ? ` pela ${cetFiltro}` : '';
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding: 2rem;">Nenhum paciente registrado na lista nesta data${descOrgao}${descCet}.</td></tr>`;
   } else {
-    dados.pacientes.forEach(p => {
+    pacientes.forEach(p => {
       let badgeClass = 'badge-ativo';
       if (p.status === 'ATIVO') {
         ativos++;
@@ -377,14 +447,19 @@ function renderizarFilaGeral(dados) {
         <td><span class="badge badge-orgao">${p.orgao || '-'}</span></td>
         <td><span class="text-muted" style="font-size: 0.85rem;">${tempoEspera}</span></td>
         <td>
-          <code class="font-mono" style="font-size: 0.85rem;" title="${p.paciente}">${pseudonimoCurto}</code>
+          <div style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            <code class="font-mono" style="font-size: 0.85rem;" title="${p.paciente}">${pseudonimoCurto}</code>
+            <button type="button" class="btn btn-copy-icon" onclick="copiarTexto('${p.paciente}', this)" title="Copiar hash completo (${p.paciente})">
+              📋
+            </button>
+          </div>
         </td>
         <td><span class="badge badge-cet">${p.cet || '-'}</span></td>
         <td><span class="badge ${badgeClass}">${statusDesc}</span></td>
         <td><small class="text-muted font-mono">${p.ultimoEvento || '-'}</small></td>
         <td>
-          <button class="btn btn-chip" onclick="abrirHistoricoDoPaciente('${p.paciente}', '${dataRef}')">
-            Auditar
+          <button class="btn btn-chip" onclick="abrirHistoricoDoPaciente('${p.paciente}', '${dataRef}')" title="Abrir a consulta individual deste paciente">
+            Consulta Individual
           </button>
         </td>
       `;
@@ -398,6 +473,24 @@ function renderizarFilaGeral(dados) {
   if (elRemovidos) elRemovidos.textContent = removidos;
 
   document.getElementById('resultado-geral').classList.remove('hidden');
+}
+
+// Copia o texto para a área de transferência com feedback visual no botão
+function copiarTexto(texto, btn) {
+  if (!texto) return;
+  navigator.clipboard.writeText(texto).then(() => {
+    if (btn) {
+      const original = btn.textContent;
+      btn.textContent = '✓';
+      btn.title = 'Hash copiado para a área de transferência!';
+      setTimeout(() => {
+        btn.textContent = original;
+        btn.title = `Copiar hash completo (${texto})`;
+      }, 1500);
+    }
+  }).catch(() => {
+    prompt('Copie o hash abaixo:', texto);
+  });
 }
 
 function abrirHistoricoDoPaciente(pseudonimo, data) {

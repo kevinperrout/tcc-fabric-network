@@ -44,7 +44,7 @@ rotasConsultas.get(
       if (!resultado) {
         res.status(404).json({
           erro: 'Paciente nao encontrado',
-          mensagem: `Nenhum evento registrado para o paciente ${pseudonimo} ate a data informada`,
+          mensagem: 'Nenhum registro localizado para este paciente até a data informada',
         });
         return;
       }
