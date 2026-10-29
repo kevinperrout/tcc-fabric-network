@@ -2,349 +2,928 @@
   "info": {
     "_postman_id": "92afd57d-f454-44d0-918f-f3d333cf0e5a",
     "name": "SNT - Eventos (Fabric)",
-    "description": "Simulação de inclusão de eventos por CET (contrato v1.3).",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "_exporter_id": "41408808"
+    "description": "Coleção completa de endpoints da API SNT-Fabric (Contrato v1.4, Fase 2 & TCC 2 — CEFET/RJ). Inclui ingestão de movimentações com HMAC, consultas públicas do World State, rotas de auditoria na blockchain e suíte de testes de regras de integridade.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "1. Inclusão - CET-RJ (id fixo, 201 na 1ª vez)",
-      "event": [
+      "name": "1. Sistema & Monitoramento",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 201 (ou 409 se já enviado)', function () {",
-              "  pm.expect([201, 409]).to.include(pm.response.code);",
-              "});",
-              "if (pm.response.code === 201) {",
-              "  pm.test('Status GRAVADO', function () {",
-              "    pm.expect(pm.response.json().status).to.eql('GRAVADO');",
-              "  });",
-              "}"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{tokenRJ}}"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/eventos",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "eventos"
-          ]
-        }
-      },
-      "response": []
-    },
-    {
-      "name": "2. Inclusão - CET-RJ (CPF na aba Params -> HMAC)",
-      "event": [
-        {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const segredo = pm.variables.get('segredoHMAC') || 'segredo-criptografico-snt-tcc-2026';",
-              "const cpfParam = pm.request.url.query.get('cpf');",
-              "const identificador = (cpfParam && cpfParam.trim()) ? cpfParam.trim() : ('PAC-RJ-' + Date.now());",
-              "const hash = CryptoJS.HmacSHA256(identificador, segredo).toString();",
-              "pm.variables.set('pacienteRJ', hash);",
-              "try { pm.request.removeQueryParams(['cpf']); } catch(e) {}"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 201 (ou 422 se duplicado)', function () {",
-              "  pm.expect([201, 422]).to.include(pm.response.code);",
-              "});",
-              "if (pm.response.code === 201) {",
-              "  pm.test('Status GRAVADO', function () {",
-              "    pm.expect(pm.response.json().status).to.eql('GRAVADO');",
-              "  });",
-              "}"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{tokenRJ}}"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-RJ-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteRJ}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/eventos?cpf=123.456.789-00",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "eventos"
-          ],
-          "query": [
+          "name": "1. Healthcheck da API (GET /health)",
+          "event": [
             {
-              "key": "cpf",
-              "value": "123.456.789-00",
-              "description": "CPF. O Pre-request script aplica HMAC-SHA256 e o remove da URL."
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('API Online e com modo identificado', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.status).to.eql('ONLINE');",
+                  "  pm.expect(json).to.have.property('modo');",
+                  "  pm.expect(json).to.have.property('horario');",
+                  "});"
+                ]
+              }
             }
-          ]
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Verifica se a API está online e informa se está conectada à rede Hyperledger Fabric real ou ao chaincode em memória para testes."
+          },
+          "response": []
         }
-      },
-      "response": []
+      ]
     },
     {
-      "name": "3. Inclusão - CET-SP (CPF na aba Params -> HMAC)",
-      "event": [
+      "name": "2. Movimentações (SNT -> Fabric)",
+      "item": [
         {
-          "listen": "prerequest",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const segredo = pm.variables.get('segredoHMAC') || 'segredo-criptografico-snt-tcc-2026';",
-              "const cpfParam = pm.request.url.query.get('cpf');",
-              "const identificador = (cpfParam && cpfParam.trim()) ? cpfParam.trim() : ('PAC-SP-' + Date.now());",
-              "const hash = CryptoJS.HmacSHA256(identificador, segredo).toString();",
-              "pm.variables.set('pacienteSP', hash);",
-              "try { pm.request.removeQueryParams(['cpf']); } catch(e) {}"
-            ]
-          }
-        },
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 201 (ou 422 se duplicado)', function () {",
-              "  pm.expect([201, 422]).to.include(pm.response.code);",
-              "});",
-              "if (pm.response.code === 201) {",
-              "  pm.test('Status GRAVADO', function () {",
-              "    pm.expect(pm.response.json().status).to.eql('GRAVADO');",
-              "  });",
-              "}"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{tokenSP}}"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-SP-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteSP}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-SP\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/eventos?cpf=123.456.789-00",
-          "host": [
-            "{{baseUrl}}"
-          ],
-          "path": [
-            "eventos"
-          ],
-          "query": [
+          "name": "1. Inclusão - CET-RJ (id fixo, 201 na 1ª vez)",
+          "event": [
             {
-              "key": "cpf",
-              "value": "123.456.789-00",
-              "description": "CPF. O Pre-request script aplica HMAC-SHA256 e o remove da URL."
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (ou 409 se já enviado)', function () {",
+                  "  pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('Status GRAVADO e txId retornado', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('GRAVADO');",
+                  "    pm.expect(json).to.have.property('txId');",
+                  "  });",
+                  "}"
+                ]
+              }
             }
-          ]
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Inclusão - CET-RJ (RGCT/CPF na aba Params -> HMAC)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const segredo = pm.variables.get('segredoHMAC') || 'segredo-criptografico-snt-tcc-2026';",
+                  "const paramId = pm.request.url.query.get('rgct') || pm.request.url.query.get('cpf');",
+                  "const identificador = (paramId && paramId.trim()) ? paramId.trim() : ('PAC-RJ-' + Date.now());",
+                  "const hash = CryptoJS.HmacSHA256(identificador, segredo).toString();",
+                  "pm.variables.set('pacienteRJ', hash);",
+                  "try { pm.request.removeQueryParams(['rgct', 'cpf']); } catch(e) {}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (ou 409 se duplicado)', function () {",
+                  "  pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('Status GRAVADO', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('GRAVADO');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-RJ-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteRJ}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos?rgct=PACIENTE-SIM-C1-1",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"],
+              "query": [
+                {
+                  "key": "rgct",
+                  "value": "PACIENTE-SIM-C1-1",
+                  "description": "Identificador ou RGCT. O Pre-request script aplica HMAC-SHA256 e o remove da URL."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. Inclusão - CET-SP (RGCT/CPF na aba Params -> HMAC)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const segredo = pm.variables.get('segredoHMAC') || 'segredo-criptografico-snt-tcc-2026';",
+                  "const paramId = pm.request.url.query.get('rgct') || pm.request.url.query.get('cpf');",
+                  "const identificador = (paramId && paramId.trim()) ? paramId.trim() : ('PAC-SP-' + Date.now());",
+                  "const hash = CryptoJS.HmacSHA256(identificador, segredo).toString();",
+                  "pm.variables.set('pacienteSP', hash);",
+                  "try { pm.request.removeQueryParams(['rgct', 'cpf']); } catch(e) {}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (ou 409 se duplicado)', function () {",
+                  "  pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('Status GRAVADO', function () {",
+                  "    pm.expect(pm.response.json().status).to.eql('GRAVADO');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenSP}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-SP-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteSP}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-SP\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos?rgct=PACIENTE-SP-NOVO",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"],
+              "query": [
+                {
+                  "key": "rgct",
+                  "value": "PACIENTE-SP-NOVO",
+                  "description": "Identificador ou RGCT da CET-SP."
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Suspensão Clínica - CET-RJ (sequência 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (ou 422 se paciente não incluído)', function () {",
+                  "  pm.expect([201, 409, 422]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-SUSP-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"SUSPENSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-25T14:30:00.000Z\",\n  \"sequencia\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "5. Reativação Clínica - CET-RJ (sequência 3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (ou 422)', function () {",
+                  "  pm.expect([201, 409, 422]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-REAT-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REATIVACAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-04-01T09:00:00.000Z\",\n  \"sequencia\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6. Remoção por Transplante - CET-RJ (sequência 4)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201 (ou 422)', function () {",
+                  "  pm.expect([201, 409, 422]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-REM-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REMOCAO\",\n  \"motivo\": \"transplante\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-04-10T11:00:00.000Z\",\n  \"sequencia\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            }
+          },
+          "response": []
         }
-      },
-      "response": []
+      ]
     },
     {
-      "name": "4. Erro esperado - Duplicado (409 Conflict)",
-      "event": [
+      "name": "3. Consultas Públicas (World State)",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 409', function () { pm.response.to.have.status(409); });"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{tokenRJ}}"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "1. Lista de Espera Atual (GET /lista)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna estrutura oficial da lista de espera', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('dataConsulta');",
+                  "  pm.expect(json).to.have.property('totalPacientes');",
+                  "  pm.expect(json).to.have.property('pacientes');",
+                  "  pm.expect(Array.isArray(json.pacientes)).to.be.true;",
+                  "});"
+                ]
+              }
             }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/eventos",
-          "host": [
-            "{{baseUrl}}"
           ],
-          "path": [
-            "eventos"
-          ]
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/lista",
+              "host": ["{{baseUrl}}"],
+              "path": ["lista"]
+            },
+            "description": "Retorna o estado consolidado da lista de espera na data atual (posição calculada deterministicamente por tempo de espera no ledger)."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Lista com Filtro de Data e Órgão (GET /lista?data=...&orgao=...)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Respeita filtros de orgao e data', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.dataConsulta).to.eql('2026-03-15');",
+                  "  pm.expect(json.orgaoFiltro).to.eql('RIM');",
+                  "  if (json.pacientes.length > 0) {",
+                  "    pm.expect(json.pacientes.every(p => p.orgao === 'RIM')).to.be.true;",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/lista?data=2026-03-15&orgao=RIM",
+              "host": ["{{baseUrl}}"],
+              "path": ["lista"],
+              "query": [
+                {
+                  "key": "data",
+                  "value": "2026-03-15",
+                  "description": "Data de corte temporal retroativa"
+                },
+                {
+                  "key": "orgao",
+                  "value": "RIM",
+                  "description": "Filtro por órgão oficial (RIM, FIGADO, CORACAO, PULMAO, PANCREAS, CORNEA)"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. Linha do Tempo do Paciente (GET /pacientes/:pseudonimo/historico)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 200 (ou 404 se paciente inexistente)', function () {",
+                  "  pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('paciente');",
+                  "  pm.expect(json).to.have.property('statusNaData');",
+                  "  pm.expect(json).to.have.property('eventos');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/pacientes/{{exemploPseudonimo}}/historico",
+              "host": ["{{baseUrl}}"],
+              "path": ["pacientes", "{{exemploPseudonimo}}", "historico"]
+            },
+            "description": "Consulta a linha do tempo completa e a situação atual do paciente através do seu pseudônimo de 64 caracteres."
+          },
+          "response": []
+        },
+        {
+          "name": "4. Linha do Tempo com Data de Corte (GET /pacientes/:pseudonimo/historico?data=...)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 200 (ou 404)', function () {",
+                  "  pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/pacientes/{{exemploPseudonimo}}/historico?data=2026-03-15",
+              "host": ["{{baseUrl}}"],
+              "path": ["pacientes", "{{exemploPseudonimo}}", "historico"],
+              "query": [
+                {
+                  "key": "data",
+                  "value": "2026-03-15",
+                  "description": "Recria o estado e traz apenas os eventos ocorridos até essa data"
+                }
+              ]
+            }
+          },
+          "response": []
         }
-      },
-      "response": []
+      ]
     },
     {
-      "name": "5. Erro esperado - Paciente não pseudonimizado (400, LGPD)",
-      "event": [
+      "name": "4. Auditoria & Blockchain (Rotas Fabric / QSCC)",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{tokenRJ}}"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-ERR-{{$timestamp}}\",\n  \"paciente\": \"Maria da Silva\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "1. Transação Decodificada em JSON (GET /fabric/transacoes/:txId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 (se rede real), 503 (se modo testes) ou 404', function () {",
+                  "  pm.expect([200, 404, 503]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
             }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/eventos",
-          "host": [
-            "{{baseUrl}}"
           ],
-          "path": [
-            "eventos"
-          ]
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fabric/transacoes/{{txIdExemplo}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["fabric", "transacoes", "{{txIdExemplo}}"]
+            },
+            "description": "Obtém os bytes da transação pelo QSCC do peer do SNT e os decodifica via configtxlator em JSON."
+          },
+          "response": []
+        },
+        {
+          "name": "2. Bloco da Transação em JSON (GET /fabric/transacoes/:txId/bloco)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200, 404 ou 503', function () {",
+                  "  pm.expect([200, 404, 503]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fabric/transacoes/{{txIdExemplo}}/bloco",
+              "host": ["{{baseUrl}}"],
+              "path": ["fabric", "transacoes", "{{txIdExemplo}}", "bloco"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. Bloco por Número (GET /fabric/blocos/:numero)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200, 404 ou 503', function () {",
+                  "  pm.expect([200, 404, 503]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fabric/blocos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["fabric", "blocos", "1"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Informações do Canal (GET /fabric/canal)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 ou 503', function () {",
+                  "  pm.expect([200, 503]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fabric/canal",
+              "host": ["{{baseUrl}}"],
+              "path": ["fabric", "canal"]
+            },
+            "description": "Retorna a altura atual do canal (quantidade de blocos) e o hash do bloco mais recente."
+          },
+          "response": []
         }
-      },
-      "response": []
+      ]
     },
     {
-      "name": "6. Erro esperado - Campo fora do contrato (400)",
-      "event": [
+      "name": "5. Testes de Regras de Negócio & Erros Contratuais",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('Status 400', function () { pm.response.to.have.status(400); });"
-            ]
-          }
-        }
-      ],
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          },
-          {
-            "key": "Authorization",
-            "value": "Bearer {{tokenRJ}}"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-ERR-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1,\n  \"nome\": \"Maria da Silva\",\n  \"posicao\": 3\n}",
-          "options": {
-            "raw": {
-              "language": "json"
+          "name": "1. Erro esperado - Sem Token (401 Unauthorized)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 401', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Mensagem de token ausente', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('erro');",
+                  "});"
+                ]
+              }
             }
-          }
-        },
-        "url": {
-          "raw": "{{baseUrl}}/eventos",
-          "host": [
-            "{{baseUrl}}"
           ],
-          "path": [
-            "eventos"
-          ]
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-0001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-15T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. Erro esperado - CET Não Autorizada (403 Forbidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 403', function () {",
+                  "  pm.response.to.have.status(403);",
+                  "});",
+                  "pm.test('Codigo CET_NAO_AUTORIZADA retornado', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.erro).to.include('Nao autorizado');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-0002\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-SP\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-15T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            },
+            "description": "CET-RJ tenta enviar movimentação declarando pertencer à CET-SP com seu token RJ."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Erro esperado - Conflito / Duplicado (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 409', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Mensagem de evento duplicado', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.mensagem).to.include('EVENTO_DUPLICADO');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. Erro esperado - Transição Inválida (422 Unprocessable Entity)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 422', function () {",
+                  "  pm.response.to.have.status(422);",
+                  "});",
+                  "pm.test('Codigo TRANSICAO_INVALIDA retornado', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.mensagem).to.include('TRANSICAO_INVALIDA');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-TRANS-INV-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REATIVACAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-21T10:00:00.000Z\",\n  \"sequencia\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            },
+            "description": "Tentativa de enviar REATIVACAO para um paciente que ainda está ATIVO (ou não incluído)."
+          },
+          "response": []
+        },
+        {
+          "name": "5. Erro esperado - Paciente não pseudonimizado (400, LGPD)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Erro informa violacao de formato do pseudonimo', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.detalhes.some(d => d.includes('64 caracteres hexadecimais'))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-ERR-{{$timestamp}}\",\n  \"paciente\": \"Maria da Silva\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6. Erro esperado - Campo fora do contrato (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 400', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Erro rejeita campos desconhecidos', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.detalhes.some(d => d.includes('campos nao permitidos'))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenRJ}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-ERR-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1,\n  \"nome\": \"Maria da Silva\",\n  \"posicao\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/eventos",
+              "host": ["{{baseUrl}}"],
+              "path": ["eventos"]
+            }
+          },
+          "response": []
         }
-      },
-      "response": []
+      ]
     }
   ],
   "variable": [
@@ -361,8 +940,20 @@
       "value": "token-cet-sp-secreto-dev"
     },
     {
+      "key": "segredoHMAC",
+      "value": "segredo-criptografico-snt-tcc-2026"
+    },
+    {
       "key": "pacienteFixo",
       "value": "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"
+    },
+    {
+      "key": "exemploPseudonimo",
+      "value": "ddf53d50fbf26bc8584d5075b6ae9ec12093d0e6f43462f17eb82fd8511dc9ec"
+    },
+    {
+      "key": "txIdExemplo",
+      "value": "0000000000000000000000000000000000000000000000000000000000000000"
     }
   ]
 }
