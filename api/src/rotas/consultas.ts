@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { ledger } from '../ledger';
-import { validarDataConsulta, pseudonimoValido } from '../validacao';
+import { validarDataConsulta, pseudonimoValido, orgaoValido, ORGAOS_VALIDOS } from '../validacao';
 
 export const rotasConsultas = Router();
 
@@ -60,10 +60,11 @@ rotasConsultas.get(
   }
 );
 
-// GET /lista?data=AAAA-MM-DD
-// Retorna a lista inteira de transplantes reconstruida na data informada
+// GET /lista?data=AAAA-MM-DD&orgao=RIM
+// Retorna a lista de transplantes reconstruida na data informada, com filtro opcional por orgao
 rotasConsultas.get('/lista', async (req: Request, res: Response): Promise<void> => {
   const dataConsulta = req.query.data as string;
+  const orgaoFiltro = req.query.orgao as string | undefined;
 
   if (!dataConsulta || typeof dataConsulta !== 'string') {
     res.status(400).json({
@@ -83,8 +84,22 @@ rotasConsultas.get('/lista', async (req: Request, res: Response): Promise<void> 
     return;
   }
 
+  let orgaoNormalizado: string | undefined;
+  if (orgaoFiltro !== undefined) {
+    const orgaoUpper = orgaoFiltro.toUpperCase();
+    if (!orgaoValido(orgaoUpper)) {
+      res.status(400).json({
+        erro: 'Parametro orgao invalido',
+        mensagem: `O orgao informado '${orgaoFiltro}' e invalido. Esperado um dos seguintes: ${ORGAOS_VALIDOS.join(', ')}`,
+        exemplo: '/lista?data=2026-03-15&orgao=RIM',
+      });
+      return;
+    }
+    orgaoNormalizado = orgaoUpper;
+  }
+
   try {
-    const resultado = await ledger.listaNaData(checagem.normalizada!);
+    const resultado = await ledger.listaNaData(checagem.normalizada!, orgaoNormalizado);
 
     res.status(200).json(resultado);
   } catch (erro: any) {

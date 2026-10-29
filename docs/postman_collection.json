@@ -41,7 +41,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -108,7 +108,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-RJ-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteRJ}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
+          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-RJ-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteRJ}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -182,7 +182,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-SP-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteSP}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-SP\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
+          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-SP-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteSP}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-SP\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -235,7 +235,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -281,7 +281,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-ERR-{{$timestamp}}\",\n  \"paciente\": \"Maria da Silva\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
+          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-ERR-{{$timestamp}}\",\n  \"paciente\": \"Maria da Silva\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -327,7 +327,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-ERR-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1,\n  \"nome\": \"Maria da Silva\",\n  \"posicao\": 3\n}",
+          "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-ERR-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"{{$isoTimestamp}}\",\n  \"sequencia\": 1,\n  \"nome\": \"Maria da Silva\",\n  \"posicao\": 3\n}",
           "options": {
             "raw": {
               "language": "json"

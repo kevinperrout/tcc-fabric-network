@@ -162,13 +162,13 @@ export class MovimentacaoContrato extends Contract {
 
   // Lista de espera como estava na data (AAAA-MM-DD ou data completa). Chamada com evaluateTransaction.
   // Devolve PacienteEstado[]; a API coloca dentro de { dataConsulta, totalPacientes, pacientes }.
-  async ListaNaData(ctx: Context, dataISO: string): Promise<string> {
+  async ListaNaData(ctx: Context, dataISO: string, orgaoFiltro?: string): Promise<string> {
     // Aqui a data é obrigatória (a lista "sem data" não faz sentido para a API)
     if (dataISO === '') {
       throw erro('DADOS_INVALIDOS', 'informe a data da consulta');
     }
     const limite = limiteDaConsulta(dataISO);
     const eventos = await eventosAteData(ctx, limite);
-    return JSON.stringify(montarLista(eventos, limite));
+    return JSON.stringify(montarLista(eventos, limite, orgaoFiltro));
   }
 }

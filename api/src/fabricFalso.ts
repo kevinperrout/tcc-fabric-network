@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { Evento, TipoEvento, FORMATO_PSEUDONIMO, FORMATO_ID_EVENTO } from './validacao';
+import { Evento, TipoEvento, TipoOrgao, FORMATO_PSEUDONIMO, FORMATO_ID_EVENTO } from './validacao';
 
 // Estrutura de um evento ja registrado na blockchain (com txId e timestamp da gravacao)
 export interface EventoGravado extends Evento {
@@ -7,10 +7,11 @@ export interface EventoGravado extends Evento {
   gravadoEm: string;
 }
 
-// Estado consolidado de um paciente no World State conforme o Contrato v1.3
+// Estado consolidado de um paciente no World State conforme o Contrato v1.4
 export interface EstadoPaciente {
   paciente: string;
   cet: string;
+  orgao: TipoOrgao;
   status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
   posicao: number | null;
   motivoRemocao: string | null;
@@ -26,7 +27,7 @@ export class FabricFalso {
   private eventosPorPaciente = new Map<string, EventoGravado[]>();
 
   // Cria um erro no mesmo formato do chaincode real: a mensagem comeca com o codigo
-  // (contrato v1.3, secao 3.2) e o campo "codigo" ajuda a API a escolher o HTTP.
+  // (contrato v1.4, secao 3.2) e o campo "codigo" ajuda a API a escolher o HTTP.
   private erro(codigo: string, mensagem: string): Error {
     const e: any = new Error(`${codigo}: ${mensagem}`);
     e.codigo = codigo;
@@ -60,7 +61,7 @@ export class FabricFalso {
       );
     }
 
-    // 4. Regras de integridade (contrato v1.3, secao 3.1): compara o evento novo
+    // 4. Regras de integridade (contrato v1.4, secao 3.1): compara o evento novo
     //    com a situacao atual do paciente, que e o resultado dos eventos ja gravados.
     const anteriores = this.eventosPorPaciente.get(evento.paciente) || [];
     const ultimo = anteriores[anteriores.length - 1];
@@ -76,6 +77,15 @@ export class FabricFalso {
     } else {
       const statusAtual = this.statusDepoisDe(ultimo.tipo);
       const cetDoPaciente = anteriores[0].cet; // CET que fez a INCLUSAO
+      const orgaoDoPaciente = anteriores[0].orgao; // Orgao registrado na INCLUSAO
+
+      // Regra 8 (v1.4): consistencia do orgao
+      if (evento.orgao !== orgaoDoPaciente) {
+        throw this.erro(
+          'DADOS_INVALIDOS',
+          `paciente pertence a lista de ${orgaoDoPaciente}, orgao ${evento.orgao} invalido`
+        );
+      }
 
       // Transicoes permitidas a partir do status atual
       const permitido =
@@ -127,14 +137,17 @@ export class FabricFalso {
     return 'ATIVO'; // INCLUSAO e REATIVACAO
   }
 
-  // Consulta a lista inteira numa data especifica simulando a funcao ListaNaData do Chaincode v1.2
-  // Regra de Modelo v1.2:
+  // Consulta a lista inteira numa data especifica simulando a funcao ListaNaData do Chaincode v1.4
+  // Regra de Modelo v1.4:
   // - Entram na contagem de posicao apenas pacientes ATIVO na data consultada
+  // - Posicoes calculadas deterministicamente POR ORGAO (1º de RIM, 1º de FIGADO, etc.)
   // - Ordem e pela dataInclusao (dataOcorrencia da INCLUSAO). Quem espera ha mais tempo fica na frente
   // - Desempate pelo idEventoOrigem da inclusao (garante unicidade estrita)
   // - Suspensos e Removidos recebem posicao: null
-  public listaNaData(dataISO: string): {
+  // - Suporta filtro opcional por orgao
+  public listaNaData(dataISO: string, orgaoFiltro?: string): {
     dataConsulta: string;
+    orgaoFiltro?: string;
     totalPacientes: number;
     pacientes: EstadoPaciente[];
   } {
@@ -143,6 +156,7 @@ export class FabricFalso {
     interface PacienteProcessado {
       paciente: string;
       cet: string;
+      orgao: TipoOrgao;
       status: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
       dataInclusao: string;
       idEventoInclusao: string;
@@ -170,6 +184,7 @@ export class FabricFalso {
       let dataInclusao = '';
       let idEventoInclusao = '';
       let cet = eventosAteData[0].cet;
+      let orgao: TipoOrgao = eventosAteData[0].orgao;
 
       for (const e of eventosAteData) {
         if (e.tipo === 'INCLUSAO') {
@@ -177,6 +192,7 @@ export class FabricFalso {
           dataInclusao = e.dataOcorrencia;
           idEventoInclusao = e.idEventoOrigem;
           cet = e.cet;
+          orgao = e.orgao;
         } else if (e.tipo === 'REATIVACAO') {
           status = 'ATIVO';
         } else if (e.tipo === 'SUSPENSAO') {
@@ -198,6 +214,7 @@ export class FabricFalso {
       processados.push({
         paciente: pseudonimo,
         cet,
+        orgao,
         status,
         dataInclusao,
         idEventoInclusao,
@@ -207,20 +224,25 @@ export class FabricFalso {
       });
     }
 
-    // 2. Separa os pacientes ATIVOS e calcula a posicao por tempo de espera
+    // 2. Separa os pacientes ATIVOS e calcula a posicao por tempo de espera DENTRO DE CADA ORGAO
     const ativos = processados.filter((p) => p.status === 'ATIVO');
-    ativos.sort((a, b) => {
-      // Ordena por dataInclusao ascendente (quem espera ha mais tempo fica em 1º)
-      const compData = a.dataInclusao.localeCompare(b.dataInclusao);
-      if (compData !== 0) return compData;
-      // Critério de desempate determinístico: idEventoOrigem da inclusão
-      return a.idEventoInclusao.localeCompare(b.idEventoInclusao);
-    });
+    const ativosPorOrgao = new Map<string, PacienteProcessado[]>();
+    for (const p of ativos) {
+      const grupo = ativosPorOrgao.get(p.orgao) || [];
+      grupo.push(p);
+      ativosPorOrgao.set(p.orgao, grupo);
+    }
 
-    // Atribui posições 1, 2, 3... aos ativos
-    ativos.forEach((p, idx) => {
-      p.posicao = idx + 1;
-    });
+    for (const [_, grupo] of ativosPorOrgao) {
+      grupo.sort((a, b) => {
+        const compData = a.dataInclusao.localeCompare(b.dataInclusao);
+        if (compData !== 0) return compData;
+        return a.idEventoInclusao.localeCompare(b.idEventoInclusao);
+      });
+      grupo.forEach((p, idx) => {
+        p.posicao = idx + 1;
+      });
+    }
 
     // 3. Separa suspensos e removidos
     const suspensos = processados.filter((p) => p.status === 'SUSPENSO');
@@ -229,10 +251,11 @@ export class FabricFalso {
     const removidos = processados.filter((p) => p.status === 'REMOVIDO');
     removidos.sort((a, b) => a.dataInclusao.localeCompare(b.dataInclusao));
 
-    // Junta na lista final: Ativos primeiro por posicao, depois Suspensos, depois Removidos
-    const listaFinal = [...ativos, ...suspensos, ...removidos].map((p) => ({
+    // Junta na lista final: Ativos primeiro por orgao e posicao, depois Suspensos, depois Removidos
+    let listaFinal = [...ativos, ...suspensos, ...removidos].map((p) => ({
       paciente: p.paciente,
       cet: p.cet,
+      orgao: p.orgao,
       status: p.status,
       posicao: p.posicao,
       motivoRemocao: p.motivoRemocao,
@@ -240,8 +263,13 @@ export class FabricFalso {
       dataInclusao: p.dataInclusao,
     }));
 
+    if (orgaoFiltro) {
+      listaFinal = listaFinal.filter((p) => p.orgao === orgaoFiltro);
+    }
+
     return {
       dataConsulta: dataISO,
+      ...(orgaoFiltro ? { orgaoFiltro } : {}),
       totalPacientes: listaFinal.length,
       pacientes: listaFinal,
     };
@@ -279,6 +307,7 @@ export class FabricFalso {
     let statusNaData: 'ATIVO' | 'SUSPENSO' | 'REMOVIDO' = 'ATIVO';
     let motivoRemocao: string | null = null;
     let dataInclusao = '';
+    const orgao = eventosFiltrados[0].orgao;
 
     for (const e of eventosFiltrados) {
       if (e.tipo === 'INCLUSAO') {
@@ -318,6 +347,7 @@ export class FabricFalso {
 
     return {
       paciente: pseudonimo,
+      orgao,
       statusNaData,
       posicaoNaData,
       motivoRemocao,

@@ -8,11 +8,20 @@ export type TipoEvento =
 
 export type CetOrigem = 'CET-RJ' | 'CET-SP';
 
+export type TipoOrgao =
+  | 'RIM'
+  | 'FIGADO'
+  | 'CORACAO'
+  | 'PULMAO'
+  | 'PANCREAS'
+  | 'CORNEA';
+
 export interface EventoSimulado {
   idEventoOrigem: string;
   paciente: string;
   tipo: TipoEvento;
   cet: CetOrigem;
+  orgao: TipoOrgao;
   dataOcorrencia: string;
   sequencia: number;
   motivo?: 'transplante' | 'obito' | null;
@@ -31,8 +40,17 @@ function adicionarDias(dataISO: string, dias: number, horasExtras = 0): string {
   return d.toISOString();
 }
 
-// Gera exatamente 100 eventos coerentes cobrindo os 4 cenarios da secao 4.4 do TCC (v1.2)
-// Modelo v1.2: A posicao e calculada na data pelo ledger; eventos registram apenas fatos brutos.
+const ORGAOS_SIMULACAO: TipoOrgao[] = [
+  'RIM',
+  'FIGADO',
+  'CORACAO',
+  'PULMAO',
+  'PANCREAS',
+  'CORNEA',
+];
+
+// Gera exatamente 100 eventos coerentes cobrindo os 4 cenarios da secao 4.4 do TCC (v1.4)
+// Modelo v1.4: Posicoes calculadas deterministicamente por orgao; eventos registram fatos brutos.
 export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   const todosEventos: EventoSimulado[] = [];
 
@@ -42,6 +60,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   // =========================================================================
   for (let i = 1; i <= 12; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % ORGAOS_SIMULACAO.length];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C1-${i}`, segredo);
     const dataInclusao = formatarDataUTC(2026, 1, 10 + i, 9, 30);
 
@@ -50,6 +69,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
       paciente: pseudonimo,
       tipo: 'INCLUSAO',
       cet,
+      orgao,
       dataOcorrencia: dataInclusao,
       sequencia: 1,
     });
@@ -61,6 +81,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   // =========================================================================
   for (let i = 1; i <= 8; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % ORGAOS_SIMULACAO.length];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C2-${i}`, segredo);
     const dataInclusao = formatarDataUTC(2026, 1, 2 + i, 8, 0);
     const dataSuspensao = adicionarDias(dataInclusao, 15 + i * 2, 4);
@@ -72,6 +93,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
         paciente: pseudonimo,
         tipo: 'INCLUSAO',
         cet,
+        orgao,
         dataOcorrencia: dataInclusao,
         sequencia: 1,
       },
@@ -80,6 +102,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
         paciente: pseudonimo,
         tipo: 'SUSPENSAO',
         cet,
+        orgao,
         dataOcorrencia: dataSuspensao,
         sequencia: 2,
       },
@@ -88,6 +111,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
         paciente: pseudonimo,
         tipo: 'REATIVACAO',
         cet,
+        orgao,
         dataOcorrencia: dataReativacao,
         sequencia: 3,
       }
@@ -101,6 +125,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   // =========================================================================
   for (let i = 1; i <= 4; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % 4];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C3A-${i}`, segredo);
     const d1 = formatarDataUTC(2026, 2, 1 + i, 11, 0);
     const d2 = adicionarDias(d1, 8);
@@ -109,16 +134,17 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
     const d5 = adicionarDias(d4, 14);
 
     todosEventos.push(
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, dataOcorrencia: d2, sequencia: 2 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, dataOcorrencia: d3, sequencia: 3 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, dataOcorrencia: d4, sequencia: 4 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, dataOcorrencia: d5, sequencia: 5 }
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, orgao, dataOcorrencia: d1, sequencia: 1 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, orgao, dataOcorrencia: d2, sequencia: 2 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, orgao, dataOcorrencia: d3, sequencia: 3 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, orgao, dataOcorrencia: d4, sequencia: 4 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, orgao, dataOcorrencia: d5, sequencia: 5 }
     );
   }
 
   for (let i = 1; i <= 4; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % 4];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C3B-${i}`, segredo);
     const d1 = formatarDataUTC(2026, 2, 6 + i, 14, 0);
     const d2 = adicionarDias(d1, 7);
@@ -126,10 +152,10 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
     const d4 = adicionarDias(d3, 11);
 
     todosEventos.push(
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, dataOcorrencia: d2, sequencia: 2 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, dataOcorrencia: d3, sequencia: 3 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, dataOcorrencia: d4, sequencia: 4 }
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, orgao, dataOcorrencia: d1, sequencia: 1 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, orgao, dataOcorrencia: d2, sequencia: 2 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, orgao, dataOcorrencia: d3, sequencia: 3 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, orgao, dataOcorrencia: d4, sequencia: 4 }
     );
   }
 
@@ -140,6 +166,7 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
   // =========================================================================
   for (let i = 1; i <= 4; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % 4];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C4A-${i}`, segredo);
     const d1 = formatarDataUTC(2026, 3, 1 + i, 9, 0);
     const d2 = adicionarDias(d1, 7);
@@ -147,14 +174,15 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
     const motivo = i % 2 === 1 ? 'transplante' : 'obito';
 
     todosEventos.push(
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, dataOcorrencia: d2, sequencia: 2 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REMOCAO', cet, dataOcorrencia: d3, sequencia: 3, motivo }
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, orgao, dataOcorrencia: d1, sequencia: 1 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, orgao, dataOcorrencia: d2, sequencia: 2 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REMOCAO', cet, orgao, dataOcorrencia: d3, sequencia: 3, motivo }
     );
   }
 
   for (let i = 1; i <= 4; i++) {
     const cet: CetOrigem = i % 2 === 0 ? 'CET-RJ' : 'CET-SP';
+    const orgao: TipoOrgao = ORGAOS_SIMULACAO[(i - 1) % 4];
     const pseudonimo = calcularPseudonimo(`PACIENTE-SIM-C4B-${i}`, segredo);
     const d1 = formatarDataUTC(2026, 3, 5 + i, 10, 0);
     const d2 = adicionarDias(d1, 10);
@@ -163,10 +191,10 @@ export function gerar100EventosCoerentes(segredo: string): EventoSimulado[] {
     const motivo = i % 2 === 1 ? 'transplante' : 'obito';
 
     todosEventos.push(
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, dataOcorrencia: d1, sequencia: 1 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, dataOcorrencia: d2, sequencia: 2 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, dataOcorrencia: d3, sequencia: 3 },
-      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REMOCAO', cet, dataOcorrencia: d4, sequencia: 4, motivo }
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'INCLUSAO', cet, orgao, dataOcorrencia: d1, sequencia: 1 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'SUSPENSAO', cet, orgao, dataOcorrencia: d2, sequencia: 2 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REATIVACAO', cet, orgao, dataOcorrencia: d3, sequencia: 3 },
+      { idEventoOrigem: '', paciente: pseudonimo, tipo: 'REMOCAO', cet, orgao, dataOcorrencia: d4, sequencia: 4, motivo }
     );
   }
 

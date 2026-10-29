@@ -547,6 +547,14 @@ body {
   font-weight: 600;
 }
 
+.badge-orgao {
+  background-color: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
 /* ========================================================================= */
 /* Tables                                                                    */
 /* ========================================================================= */

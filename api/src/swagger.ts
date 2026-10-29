@@ -75,6 +75,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                     paciente: '7f3a91c4e2b0a1d4f8b2c9e7a6d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5',
                     tipo: 'INCLUSAO',
                     cet: 'CET-RJ',
+                    orgao: 'RIM',
                     dataOcorrencia: '2026-03-01T10:00:00.000Z',
                     sequencia: 1,
                   },
@@ -86,6 +87,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                     paciente: '7f3a91c4e2b0a1d4f8b2c9e7a6d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5',
                     tipo: 'SUSPENSAO',
                     cet: 'CET-RJ',
+                    orgao: 'RIM',
                     dataOcorrencia: '2026-03-10T14:30:00.000Z',
                     sequencia: 2,
                   },
@@ -97,6 +99,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                     paciente: '7f3a91c4e2b0a1d4f8b2c9e7a6d3f2e1c0b9a8f7e6d5c4b3a2f1e0d9c8b7a6f5',
                     tipo: 'REMOCAO',
                     cet: 'CET-RJ',
+                    orgao: 'RIM',
                     dataOcorrencia: '2026-03-15T08:00:00.000Z',
                     sequencia: 3,
                     motivo: 'transplante',
@@ -205,6 +208,17 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             description: 'Data de corte para reconstrução (formato AAAA-MM-DD)',
             schema: { type: 'string' },
             example: '2026-03-15',
+          },
+          {
+            name: 'orgao',
+            in: 'query',
+            required: false,
+            description: 'Filtra os pacientes pelo órgão/tecido (RIM, FIGADO, CORACAO, PULMAO, PANCREAS, CORNEA)',
+            schema: {
+              type: 'string',
+              enum: ['RIM', 'FIGADO', 'CORACAO', 'PULMAO', 'PANCREAS', 'CORNEA'],
+            },
+            example: 'RIM',
           },
         ],
         responses: {
@@ -375,6 +389,12 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             description: 'Central Estadual responsável pelo paciente',
             example: 'CET-RJ',
           },
+          orgao: {
+            type: 'string',
+            enum: ['RIM', 'FIGADO', 'CORACAO', 'PULMAO', 'PANCREAS', 'CORNEA'],
+            description: 'Órgão ou tecido ao qual a movimentação pertence',
+            example: 'RIM',
+          },
           dataOcorrencia: {
             type: 'string',
             format: 'date-time',
@@ -414,6 +434,11 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
         type: 'object',
         properties: {
           paciente: { type: 'string' },
+          orgao: {
+            type: 'string',
+            enum: ['RIM', 'FIGADO', 'CORACAO', 'PULMAO', 'PANCREAS', 'CORNEA'],
+            example: 'RIM',
+          },
           statusNaData: {
             type: 'string',
             enum: ['ATIVO', 'SUSPENSO', 'REMOVIDO'],
@@ -444,6 +469,12 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
         type: 'object',
         properties: {
           dataConsulta: { type: 'string', example: '2026-03-15' },
+          orgaoFiltro: {
+            type: 'string',
+            nullable: true,
+            enum: ['RIM', 'FIGADO', 'CORACAO', 'PULMAO', 'PANCREAS', 'CORNEA'],
+            example: 'RIM',
+          },
           totalPacientes: { type: 'integer', example: 1 },
           pacientes: {
             type: 'array',
@@ -452,6 +483,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
               properties: {
                 paciente: { type: 'string' },
                 cet: { type: 'string', example: 'CET-RJ' },
+                orgao: { type: 'string', example: 'RIM' },
                 status: { type: 'string', example: 'ATIVO' },
                 posicao: { type: 'integer', nullable: true, example: 1 },
                 motivoRemocao: { type: 'string', nullable: true },

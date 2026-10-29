@@ -190,9 +190,20 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
     statusBadge.classList.add('badge-removido');
   }
 
-  // Atualiza posição calculada por tempo de espera (Regra v1.2)
+  // Atualiza órgão
+  const orgaoBadge = document.getElementById('res-orgao-badge');
+  const orgaoTexto = document.getElementById('res-orgao-texto');
+  if (orgaoBadge) {
+    orgaoBadge.textContent = dados.orgao || '-';
+  }
+  if (orgaoTexto) {
+    orgaoTexto.textContent = dados.orgao ? `Fila de ${dados.orgao}` : '-';
+  }
+
+  // Atualiza posição calculada por tempo de espera por órgão (Regra v1.4)
   if (dados.statusNaData === 'ATIVO' && dados.posicaoNaData) {
-    posicaoInfo.innerHTML = `Posição por tempo de espera: <strong>${dados.posicaoNaData}º lugar</strong>`;
+    const filaDesc = dados.orgao ? ` na fila de ${dados.orgao}` : '';
+    posicaoInfo.innerHTML = `Posição por tempo de espera${filaDesc}: <strong>${dados.posicaoNaData}º lugar</strong>`;
   } else if (dados.statusNaData === 'SUSPENSO') {
     posicaoInfo.innerHTML = `<em>Aguardando reativação (sem posição na fila)</em>`;
   } else if (dados.statusNaData === 'REMOVIDO') {
@@ -300,7 +311,15 @@ async function consultarFilaGeral(event) {
   document.getElementById('erro-geral').classList.add('hidden');
 
   try {
-    const res = await fetch(`${API_URL}/lista?data=${encodeURIComponent(dataFila)}`);
+    const selectOrgao = document.getElementById('select-filtro-orgao');
+    const orgaoFiltro = selectOrgao ? selectOrgao.value : '';
+
+    let url = `${API_URL}/lista?data=${encodeURIComponent(dataFila)}`;
+    if (orgaoFiltro) {
+      url += `&orgao=${encodeURIComponent(orgaoFiltro)}`;
+    }
+
+    const res = await fetch(url);
     const dados = await res.json().catch(() => ({}));
 
     if (!res.ok) {
@@ -329,7 +348,7 @@ function renderizarFilaGeral(dados) {
   tbody.innerHTML = '';
 
   if (!dados.pacientes || dados.pacientes.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" class="text-center" style="padding: 2rem;">Nenhum paciente registrado na lista nesta data.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="padding: 2rem;">Nenhum paciente registrado na lista nesta data${dados.orgaoFiltro ? ` para o órgão ${dados.orgaoFiltro}` : ''}.</td></tr>`;
   } else {
     dados.pacientes.forEach(p => {
       let badgeClass = 'badge-ativo';
@@ -355,6 +374,7 @@ function renderizarFilaGeral(dados) {
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td><strong>${posFormatada}</strong></td>
+        <td><span class="badge badge-orgao">${p.orgao || '-'}</span></td>
         <td><span class="text-muted" style="font-size: 0.85rem;">${tempoEspera}</span></td>
         <td>
           <code class="font-mono" style="font-size: 0.85rem;" title="${p.paciente}">${pseudonimoCurto}</code>

@@ -12,14 +12,14 @@ import { Evento } from './validacao';
 export interface Ledger {
   registrarMovimentacao(evento: Evento, cetAutenticada: string): Promise<{ txId: string; timestamp: string }>;
   linhaDoTempo(pseudonimo: string, dataLimiteISO?: string): Promise<any | null>;
-  listaNaData(dataISO: string): Promise<any>;
+  listaNaData(dataISO: string, orgaoFiltro?: string): Promise<any>;
 }
 
 // O fabricFalso responde na hora; aqui so deixamos as respostas no mesmo formato (Promise)
 const ledgerFalso: Ledger = {
   registrarMovimentacao: async (evento, cet) => fabricFalso.registrarMovimentacao(evento, cet),
   linhaDoTempo: async (pseudonimo, data) => fabricFalso.linhaDoTempo(pseudonimo, data),
-  listaNaData: async (data) => fabricFalso.listaNaData(data),
+  listaNaData: async (data, orgaoFiltro) => fabricFalso.listaNaData(data, orgaoFiltro),
 };
 
 export const ledger: Ledger = config.usarFabricFalso ? ledgerFalso : fabricReal;

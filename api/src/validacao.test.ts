@@ -8,12 +8,13 @@ const PAC_A = 'a'.repeat(64);
 const PAC_B = 'b'.repeat(64);
 const PAC_C = 'c'.repeat(64);
 
-test('validarEvento deve aceitar um evento correto do contrato v1.3', () => {
+test('validarEvento deve aceitar um evento correto do contrato v1.4', () => {
   const eventoValido = {
     idEventoOrigem: 'SNT-0001',
     paciente: PAC_A,
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
+    orgao: 'RIM',
     dataOcorrencia: '2026-03-15T10:00:00.000Z',
     sequencia: 1,
   };
@@ -22,12 +23,33 @@ test('validarEvento deve aceitar um evento correto do contrato v1.3', () => {
   assert.equal(problemas.length, 0);
 });
 
+test('validarEvento deve recusar orgao invalido ou ausente', () => {
+  const eventoSemOrgao = {
+    idEventoOrigem: 'SNT-0001',
+    paciente: PAC_A,
+    tipo: 'INCLUSAO',
+    cet: 'CET-RJ',
+    dataOcorrencia: '2026-03-15T10:00:00.000Z',
+    sequencia: 1,
+  };
+  const prob1 = validarEvento(eventoSemOrgao);
+  assert.ok(prob1.some((p) => p.includes('orgao invalido')));
+
+  const eventoOrgaoInvalido = {
+    ...eventoSemOrgao,
+    orgao: 'CEREBRO', // Nao e transplante cadastravel no SNT
+  };
+  const prob2 = validarEvento(eventoOrgaoInvalido);
+  assert.ok(prob2.some((p) => p.includes('orgao invalido: CEREBRO')));
+});
+
 test('validarEvento deve recusar campos fora do contrato (ex: nomeReal, posicao)', () => {
   const eventoComCampoExtra = {
     idEventoOrigem: 'SNT-0002',
     paciente: PAC_A,
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
+    orgao: 'RIM',
     dataOcorrencia: '2026-03-15T10:00:00.000Z',
     sequencia: 1,
     nomeReal: 'João da Silva', // Quebra de LGPD!
@@ -46,6 +68,7 @@ test('validarEvento deve descontinuar MUDANCA_POSICAO', () => {
     paciente: PAC_A,
     tipo: 'MUDANCA_POSICAO',
     cet: 'CET-SP',
+    orgao: 'RIM',
     dataOcorrencia: '2026-03-16T10:00:00.000Z',
     sequencia: 2,
   };
@@ -76,41 +99,74 @@ test('validarDataConsulta deve validar queries como /lista?data=...', () => {
   assert.equal(validarDataConsulta('2026-02-30').valida, false);
 });
 
-test('FabricFalso v1.2 deve calcular posicao por tempo de espera deterministica', () => {
+test('FabricFalso v1.4 deve calcular posicao por tempo de espera deterministica por orgao', () => {
   const fabric = new FabricFalso();
 
-  // Paciente A incluído mais cedo
+  // Paciente A (RIM) incluído mais cedo
   fabric.registrarMovimentacao(
     {
       idEventoOrigem: 'SNT-0001',
       paciente: PAC_A,
       tipo: 'INCLUSAO',
       cet: 'CET-RJ',
+      orgao: 'RIM',
       dataOcorrencia: '2026-01-10T10:00:00.000Z',
       sequencia: 1,
     },
     'CET-RJ'
   );
 
-  // Paciente B incluído mais tarde
+  // Paciente B (RIM) incluído mais tarde
   fabric.registrarMovimentacao(
     {
       idEventoOrigem: 'SNT-0002',
       paciente: PAC_B,
       tipo: 'INCLUSAO',
       cet: 'CET-SP',
+      orgao: 'RIM',
       dataOcorrencia: '2026-01-20T10:00:00.000Z',
       sequencia: 1,
     },
     'CET-SP'
   );
 
-  // Consulta lista em 2026-02-01: Paciente A em 1º, Paciente B em 2º
+  // Paciente C (FIGADO) incluído no meio
+  fabric.registrarMovimentacao(
+    {
+      idEventoOrigem: 'SNT-0005',
+      paciente: PAC_C,
+      tipo: 'INCLUSAO',
+      cet: 'CET-RJ',
+      orgao: 'FIGADO',
+      dataOcorrencia: '2026-01-15T10:00:00.000Z',
+      sequencia: 1,
+    },
+    'CET-RJ'
+  );
+
+  // Consulta lista em 2026-02-01: Paciente A em 1º de RIM, Paciente B em 2º de RIM, Paciente C em 1º de FIGADO!
   const lista1 = fabric.listaNaData('2026-02-01');
-  assert.equal(lista1.pacientes[0].paciente, PAC_A);
-  assert.equal(lista1.pacientes[0].posicao, 1);
-  assert.equal(lista1.pacientes[1].paciente, PAC_B);
-  assert.equal(lista1.pacientes[1].posicao, 2);
+  const pA = lista1.pacientes.find((p) => p.paciente === PAC_A);
+  const pB = lista1.pacientes.find((p) => p.paciente === PAC_B);
+  const pC = lista1.pacientes.find((p) => p.paciente === PAC_C);
+
+  assert.equal(pA?.posicao, 1);
+  assert.equal(pA?.orgao, 'RIM');
+  assert.equal(pB?.posicao, 2);
+  assert.equal(pB?.orgao, 'RIM');
+  assert.equal(pC?.posicao, 1);
+  assert.equal(pC?.orgao, 'FIGADO');
+
+  // Filtro por orgao RIM
+  const listaRim = fabric.listaNaData('2026-02-01', 'RIM');
+  assert.equal(listaRim.totalPacientes, 2);
+  assert.ok(listaRim.pacientes.every((p) => p.orgao === 'RIM'));
+
+  // Filtro por orgao FIGADO
+  const listaFigado = fabric.listaNaData('2026-02-01', 'FIGADO');
+  assert.equal(listaFigado.totalPacientes, 1);
+  assert.equal(listaFigado.pacientes[0].paciente, PAC_C);
+  assert.equal(listaFigado.pacientes[0].posicao, 1);
 
   // Paciente A é suspenso
   fabric.registrarMovimentacao(
@@ -119,19 +175,20 @@ test('FabricFalso v1.2 deve calcular posicao por tempo de espera deterministica'
       paciente: PAC_A,
       tipo: 'SUSPENSAO',
       cet: 'CET-RJ',
+      orgao: 'RIM',
       dataOcorrencia: '2026-02-10T10:00:00.000Z',
       sequencia: 2,
     },
     'CET-RJ'
   );
 
-  // Consulta lista em 2026-02-15: Paciente B sobe para 1º, Paciente A fica com posicao null
+  // Consulta lista em 2026-02-15: Paciente B sobe para 1º de RIM, Paciente A fica com posicao null
   const lista2 = fabric.listaNaData('2026-02-15');
-  const pB = lista2.pacientes.find((p) => p.paciente === PAC_B);
-  const pA = lista2.pacientes.find((p) => p.paciente === PAC_A);
-  assert.equal(pB?.posicao, 1);
-  assert.equal(pA?.posicao, null);
-  assert.equal(pA?.status, 'SUSPENSO');
+  const pB2 = lista2.pacientes.find((p) => p.paciente === PAC_B);
+  const pA2 = lista2.pacientes.find((p) => p.paciente === PAC_A);
+  assert.equal(pB2?.posicao, 1);
+  assert.equal(pA2?.posicao, null);
+  assert.equal(pA2?.status, 'SUSPENSO');
 
   // Paciente A é reativado
   fabric.registrarMovimentacao(
@@ -140,18 +197,19 @@ test('FabricFalso v1.2 deve calcular posicao por tempo de espera deterministica'
       paciente: PAC_A,
       tipo: 'REATIVACAO',
       cet: 'CET-RJ',
+      orgao: 'RIM',
       dataOcorrencia: '2026-02-20T10:00:00.000Z',
       sequencia: 3,
     },
     'CET-RJ'
   );
 
-  // Consulta lista em 2026-02-25: Paciente A volta a ser 1º pela sua dataInclusao original!
+  // Consulta lista em 2026-02-25: Paciente A volta a ser 1º de RIM pela sua dataInclusao original!
   const lista3 = fabric.listaNaData('2026-02-25');
-  assert.equal(lista3.pacientes[0].paciente, PAC_A);
-  assert.equal(lista3.pacientes[0].posicao, 1);
-  assert.equal(lista3.pacientes[1].paciente, PAC_B);
-  assert.equal(lista3.pacientes[1].posicao, 2);
+  const pA3 = lista3.pacientes.find((p) => p.paciente === PAC_A);
+  const pB3 = lista3.pacientes.find((p) => p.paciente === PAC_B);
+  assert.equal(pA3?.posicao, 1);
+  assert.equal(pB3?.posicao, 2);
 });
 
 test('FabricFalso deve recusar evento se CET do token for diferente da CET do evento', () => {
@@ -161,6 +219,7 @@ test('FabricFalso deve recusar evento se CET do token for diferente da CET do ev
     paciente: PAC_C,
     tipo: 'INCLUSAO' as const,
     cet: 'CET-SP' as const,
+    orgao: 'RIM' as const,
     dataOcorrencia: '2026-03-15T10:00:00.000Z',
     sequencia: 1,
   };
@@ -172,7 +231,7 @@ test('FabricFalso deve recusar evento se CET do token for diferente da CET do ev
 });
 
 // ---------------------------------------------------------------------------
-// Contrato v1.3: formato do pseudonimo e do idEventoOrigem
+// Contrato v1.4: formato do pseudonimo e do idEventoOrigem
 // ---------------------------------------------------------------------------
 
 test('validarEvento deve recusar pseudonimo fora do formato (ex: nome real no campo paciente)', () => {
@@ -181,6 +240,7 @@ test('validarEvento deve recusar pseudonimo fora do formato (ex: nome real no ca
     paciente: 'Joao da Silva', // dado pessoal dentro do campo paciente
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
+    orgao: 'RIM',
     dataOcorrencia: '2026-03-15T10:00:00.000Z',
     sequencia: 1,
   };
@@ -198,6 +258,7 @@ test('validarEvento deve recusar idEventoOrigem com caracteres fora do formato',
     paciente: PAC_A,
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
+    orgao: 'RIM',
     dataOcorrencia: '2026-03-15T10:00:00.000Z',
     sequencia: 1,
   };
@@ -206,7 +267,7 @@ test('validarEvento deve recusar idEventoOrigem com caracteres fora do formato',
 });
 
 // ---------------------------------------------------------------------------
-// Contrato v1.3: regras de integridade do RegistrarMovimentacao (no chaincode falso)
+// Contrato v1.4: regras de integridade do RegistrarMovimentacao (no chaincode falso)
 // ---------------------------------------------------------------------------
 
 // Monta um evento valido do paciente A, trocando so os campos informados
@@ -216,6 +277,7 @@ function eventoA(campos: Partial<Evento>): Evento {
     paciente: PAC_A,
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
+    orgao: 'RIM',
     dataOcorrencia: '2026-01-10T10:00:00.000Z',
     sequencia: 1,
     ...campos,
@@ -263,6 +325,13 @@ test('FabricFalso deve recusar sequencia pulada e data voltando no tempo', () =>
   recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0106', tipo: 'SUSPENSAO', sequencia: 3, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
   // Data anterior a da inclusao
   recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0107', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-01-09T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
+});
+
+test('FabricFalso deve recusar orgao diferente do cadastrado na inclusao (Regra 8)', () => {
+  const fabric = new FabricFalso();
+  fabric.registrarMovimentacao(eventoA({ orgao: 'RIM' }), 'CET-RJ');
+  // Tentando suspender com orgao FIGADO
+  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0108', tipo: 'SUSPENSAO', orgao: 'FIGADO', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'DADOS_INVALIDOS');
 });
 
 test('FabricFalso deve recusar duplicado com o codigo EVENTO_DUPLICADO na mensagem', () => {

@@ -96,6 +96,7 @@ function evento(campos: Record<string, any>): string {
     paciente: A,
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
+    orgao: 'RIM',
     dataOcorrencia: '2026-01-10T10:00:00.000Z',
     sequencia: 1,
     ...campos,

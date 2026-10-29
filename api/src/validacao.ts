@@ -1,4 +1,4 @@
-// Tipos fundamentais combinados no docs/contrato.md v1.3
+// Tipos fundamentais combinados no docs/contrato.md v1.4
 export type TipoEvento =
   | 'INCLUSAO'
   | 'SUSPENSAO'
@@ -7,17 +7,39 @@ export type TipoEvento =
 
 export type CetOrigem = 'CET-RJ' | 'CET-SP';
 
+export type TipoOrgao =
+  | 'RIM'
+  | 'FIGADO'
+  | 'CORACAO'
+  | 'PULMAO'
+  | 'PANCREAS'
+  | 'CORNEA';
+
+export const ORGAOS_VALIDOS: TipoOrgao[] = [
+  'RIM',
+  'FIGADO',
+  'CORACAO',
+  'PULMAO',
+  'PANCREAS',
+  'CORNEA',
+];
+
+export function orgaoValido(orgao: any): orgao is TipoOrgao {
+  return typeof orgao === 'string' && ORGAOS_VALIDOS.includes(orgao as TipoOrgao);
+}
+
 export interface Evento {
   idEventoOrigem: string;
   paciente: string;
   tipo: TipoEvento;
   cet: CetOrigem;
+  orgao: TipoOrgao;
   dataOcorrencia: string;
   sequencia: number;
   motivo?: 'transplante' | 'obito' | null;
 }
 
-// Formatos aceitos (contrato v1.3).
+// Formatos aceitos (contrato v1.4).
 // O pseudonimo e o HMAC-SHA256 em hexadecimal: sempre 64 caracteres de 0-9 e a-f.
 // Conferir o formato impede que um nome ou CPF entre no ledger dentro do proprio campo paciente.
 export const FORMATO_PSEUDONIMO = /^[0-9a-f]{64}$/;
@@ -35,6 +57,7 @@ const CAMPOS_PERMITIDOS_CONTRATO = new Set([
   'paciente',
   'tipo',
   'cet',
+  'orgao',
   'dataOcorrencia',
   'sequencia',
   'motivo',
@@ -145,7 +168,14 @@ export function validarEvento(evento: any): string[] {
     problemas.push(`cet invalida: ${evento.cet}. Esperado: CET-RJ ou CET-SP`);
   }
 
-  // 6. Data da ocorrencia em ISO 8601 UTC com checagem estrita sem rollover
+  // 6. Órgão ou tecido da movimentação (contrato v1.4)
+  if (!orgaoValido(evento.orgao)) {
+    problemas.push(
+      `orgao invalido: ${evento.orgao}. Esperado: ${ORGAOS_VALIDOS.join(', ')}`
+    );
+  }
+
+  // 7. Data da ocorrencia em ISO 8601 UTC com checagem estrita sem rollover
   const checagemData = validarDataIsoUtc(evento.dataOcorrencia);
   if (!checagemData.valida) {
     problemas.push(`dataOcorrencia invalida: ${checagemData.motivo}`);

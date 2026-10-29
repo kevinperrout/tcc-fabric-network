@@ -144,6 +144,7 @@
               <span class="status-label">Status do Paciente na Data Selecionada</span>
               <div class="status-badge-container">
                 <span id="res-status-badge" class="badge badge-lg">ATIVO</span>
+                <span id="res-orgao-badge" class="badge badge-orgao">-</span>
                 <span id="res-posicao-info" class="posicao-text">Posição: <strong>-</strong></span>
                 <!-- Abre a transação do último evento (o que deixou o paciente nesta situação) -->
                 <a id="res-ver-blockchain" class="btn btn-chip hidden" target="_blank" rel="noopener">Ver na
@@ -159,6 +160,10 @@
             <div class="meta-item">
               <span class="meta-label">Pseudônimo:</span>
               <code id="res-pseudonimo" class="font-mono"></code>
+            </div>
+            <div class="meta-item">
+              <span class="meta-label">Órgão / Fila:</span>
+              <strong id="res-orgao-texto">-</strong>
             </div>
             <div class="meta-item">
               <span class="meta-label">Tempo em Lista:</span>
@@ -243,6 +248,20 @@
             </label>
             <input type="date" id="input-data-fila" name="dataFila" class="form-control" value="2026-03-15" required>
           </div>
+          <div class="form-group" style="min-width: 180px;">
+            <label for="select-filtro-orgao">
+              Filtrar por Órgão
+            </label>
+            <select id="select-filtro-orgao" name="orgao" class="form-control" onchange="consultarFilaGeral()">
+              <option value="">Todos os Órgãos</option>
+              <option value="RIM">Rim</option>
+              <option value="FIGADO">Fígado</option>
+              <option value="CORACAO">Coração</option>
+              <option value="PULMAO">Pulmão</option>
+              <option value="PANCREAS">Pâncreas</option>
+              <option value="CORNEA">Córnea</option>
+            </select>
+          </div>
           <div class="form-group form-group-submit">
             <button type="submit" id="btn-consultar-geral" class="btn btn-primary btn-action">
               Reconstruir Lista
@@ -312,13 +331,14 @@
             <table class="table" id="tabela-fila">
               <thead>
                 <tr>
-                  <th style="width: 120px;">Posição por Espera</th>
+                  <th style="width: 120px;">Posição</th>
+                  <th style="width: 100px;">Órgão</th>
                   <th style="width: 130px;">Tempo em Lista</th>
                   <th>Pseudônimo do Paciente</th>
-                  <th style="width: 110px;">CET Origem</th>
+                  <th style="width: 100px;">CET Origem</th>
                   <th style="width: 130px;">Status</th>
-                  <th style="width: 150px;">Último Evento</th>
-                  <th style="width: 110px;">Ação</th>
+                  <th style="width: 140px;">Último Evento</th>
+                  <th style="width: 100px;">Ação</th>
                 </tr>
               </thead>
               <tbody id="tbody-fila">

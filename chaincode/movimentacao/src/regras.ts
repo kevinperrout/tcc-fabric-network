@@ -1,4 +1,4 @@
-// Regras do chaincode "movimentacao" (contrato v1.3).
+// Regras do chaincode "movimentacao" (contrato v1.4).
 //
 // Este arquivo só tem funções "puras": recebem dados e devolvem dados, sem falar com o ledger.
 // Assim dá para testar todas as regras sem precisar da rede Fabric.
@@ -12,6 +12,7 @@ export type TipoEvento = 'INCLUSAO' | 'SUSPENSAO' | 'REATIVACAO' | 'REMOCAO';
 export type Status = 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
 export type Cet = 'CET-RJ' | 'CET-SP';
 export type Motivo = 'transplante' | 'obito' | null;
+export type TipoOrgao = 'RIM' | 'FIGADO' | 'CORACAO' | 'PULMAO' | 'PANCREAS' | 'CORNEA';
 
 // O evento que chega da API
 export interface Evento {
@@ -19,6 +20,7 @@ export interface Evento {
   paciente: string;
   tipo: TipoEvento;
   cet: Cet;
+  orgao: TipoOrgao;
   dataOcorrencia: string;
   sequencia: number;
   motivo: Motivo;
@@ -36,6 +38,7 @@ export interface EstadoPaciente {
   docType: 'paciente';
   pseudonimo: string;
   cet: Cet; // CET que fez a inclusão (dona do paciente)
+  orgao: TipoOrgao; // Órgão da lista em que o paciente foi cadastrado
   status: Status;
   motivoRemocao: Motivo;
   dataInclusao: string;
@@ -49,6 +52,7 @@ export interface EstadoPaciente {
 export interface PacienteEstado {
   paciente: string;
   cet: Cet;
+  orgao: TipoOrgao;
   status: Status;
   posicao: number | null;
   motivoRemocao: Motivo;
@@ -59,6 +63,7 @@ export interface PacienteEstado {
 // O que a LinhaDoTempo devolve
 export interface HistoricoPaciente {
   paciente: string;
+  orgao: TipoOrgao;
   statusNaData: Status;
   posicaoNaData: number | null;
   motivoRemocao: Motivo;
@@ -94,9 +99,10 @@ const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const FORMATO_DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 // Os únicos campos que um evento pode ter. Qualquer outro é recusado.
-const CAMPOS_DO_EVENTO = ['idEventoOrigem', 'paciente', 'tipo', 'cet', 'dataOcorrencia', 'sequencia', 'motivo'];
+const CAMPOS_DO_EVENTO = ['idEventoOrigem', 'paciente', 'tipo', 'cet', 'orgao', 'dataOcorrencia', 'sequencia', 'motivo'];
 
 const TIPOS: TipoEvento[] = ['INCLUSAO', 'SUSPENSAO', 'REATIVACAO', 'REMOCAO'];
+export const ORGAOS: TipoOrgao[] = ['RIM', 'FIGADO', 'CORACAO', 'PULMAO', 'PANCREAS', 'CORNEA'];
 
 // Confere se a data existe de verdade no calendário.
 // Ex.: "2026-02-30T10:00:00.000Z" tem o formato certo, mas o JavaScript transforma em 2 de março.
@@ -146,6 +152,9 @@ export function lerEvento(eventoJSON: string): Evento {
   if (dados.cet !== 'CET-RJ' && dados.cet !== 'CET-SP') {
     problemas.push(`cet inválida: ${dados.cet}`);
   }
+  if (!ORGAOS.includes(dados.orgao)) {
+    problemas.push(`orgao inválido: ${dados.orgao}`);
+  }
   if (!dataValida(dados.dataOcorrencia)) {
     problemas.push('dataOcorrencia deve estar no formato AAAA-MM-DDTHH:MM:SS.sssZ e existir no calendário');
   }
@@ -171,6 +180,7 @@ export function lerEvento(eventoJSON: string): Evento {
     paciente: dados.paciente,
     tipo: dados.tipo,
     cet: dados.cet,
+    orgao: dados.orgao,
     dataOcorrencia: dados.dataOcorrencia,
     sequencia: dados.sequencia,
     motivo,
@@ -239,6 +249,11 @@ export function conferirIntegridade(evento: Evento, estado: EstadoPaciente | nul
   if (evento.dataOcorrencia < estado.ultimaDataOcorrencia) {
     throw erro('TRANSICAO_INVALIDA', 'dataOcorrencia anterior à do último evento do paciente');
   }
+
+  // Regra 8: consistência do órgão (v1.4)
+  if (evento.orgao !== estado.orgao) {
+    throw erro('DADOS_INVALIDOS', `o paciente pertence à lista de ${estado.orgao}; órgão não pode ser alterado`);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -259,6 +274,7 @@ export function novoEstado(estado: EstadoPaciente | null, evento: Evento, agora:
     docType: 'paciente',
     pseudonimo: evento.paciente,
     cet: estado === null ? evento.cet : estado.cet,
+    orgao: estado === null ? evento.orgao : estado.orgao,
     status: statusDepoisDe(evento.tipo),
     motivoRemocao: evento.tipo === 'REMOCAO' ? evento.motivo : null,
     dataInclusao: estado === null ? evento.dataOcorrencia : estado.dataInclusao,
@@ -309,6 +325,7 @@ function semDocType(e: EventoGravado): Evento & { txId: string; gravadoEm: strin
     paciente: e.paciente,
     tipo: e.tipo,
     cet: e.cet,
+    orgao: e.orgao,
     dataOcorrencia: e.dataOcorrencia,
     sequencia: e.sequencia,
     motivo: e.motivo,
@@ -319,7 +336,7 @@ function semDocType(e: EventoGravado): Evento & { txId: string; gravadoEm: strin
 
 // Monta a lista de espera como estava na data limite (contrato, seção 2).
 // Recebe os eventos gravados (de todos os pacientes) e faz o "replay" de cada paciente.
-export function montarLista(eventos: EventoGravado[], limite: string): PacienteEstado[] {
+export function montarLista(eventos: EventoGravado[], limite: string, orgaoFiltro?: string): PacienteEstado[] {
   // 1. Separa os eventos por paciente, só os que aconteceram até a data limite
   const porPaciente = new Map<string, EventoGravado[]>();
   for (const e of eventos) {
@@ -339,6 +356,7 @@ export function montarLista(eventos: EventoGravado[], limite: string): PacienteE
     linhas.push({
       paciente: pseudonimo,
       cet: inclusao.cet,
+      orgao: inclusao.orgao,
       status: statusDepoisDe(ultimo.tipo),
       posicao: null,
       motivoRemocao: ultimo.tipo === 'REMOCAO' ? ultimo.motivo : null,
@@ -348,27 +366,46 @@ export function montarLista(eventos: EventoGravado[], limite: string): PacienteE
     });
   }
 
-  // 3. Ordena: quem foi incluído antes fica na frente; empate, pelo idEventoOrigem da inclusão
-  linhas.sort((a, b) => compararTexto(a.dataInclusao, b.dataInclusao) || compararTexto(a.idInclusao, b.idInclusao));
-
-  // 4. Só os ATIVOS recebem posição (1, 2, 3...). Suspensos e removidos ficam com null.
+  // 3. Só os ATIVOS recebem posição (1, 2, 3...) DENTRO DO SEU RESPECTIVO ÓRGÃO (v1.4)
   const ativos = linhas.filter((l) => l.status === 'ATIVO');
-  ativos.forEach((l, i) => {
-    l.posicao = i + 1;
-  });
-  const suspensos = linhas.filter((l) => l.status === 'SUSPENSO');
-  const removidos = linhas.filter((l) => l.status === 'REMOVIDO');
+  const ativosPorOrgao = new Map<string, typeof linhas>();
+  for (const a of ativos) {
+    const grupo = ativosPorOrgao.get(a.orgao) || [];
+    grupo.push(a);
+    ativosPorOrgao.set(a.orgao, grupo);
+  }
 
-  // 5. Resultado: ativos (por posição), depois suspensos, depois removidos
-  return [...ativos, ...suspensos, ...removidos].map((l) => ({
+  for (const [_, grupo] of ativosPorOrgao) {
+    // Quem foi incluído antes fica na frente; empate, pelo idEventoOrigem da inclusão
+    grupo.sort((a, b) => compararTexto(a.dataInclusao, b.dataInclusao) || compararTexto(a.idInclusao, b.idInclusao));
+    grupo.forEach((l, i) => {
+      l.posicao = i + 1;
+    });
+  }
+
+  const suspensos = linhas.filter((l) => l.status === 'SUSPENSO');
+  suspensos.sort((a, b) => compararTexto(a.dataInclusao, b.dataInclusao));
+
+  const removidos = linhas.filter((l) => l.status === 'REMOVIDO');
+  removidos.sort((a, b) => compararTexto(a.dataInclusao, b.dataInclusao));
+
+  // 4. Junta na lista final: ativos primeiro (por órgão e posição), depois suspensos, depois removidos
+  let resultado = [...ativos, ...suspensos, ...removidos].map((l) => ({
     paciente: l.paciente,
     cet: l.cet,
+    orgao: l.orgao,
     status: l.status,
     posicao: l.posicao,
     motivoRemocao: l.motivoRemocao,
     ultimoEvento: l.ultimoEvento,
     dataInclusao: l.dataInclusao,
   }));
+
+  if (orgaoFiltro && orgaoFiltro !== '') {
+    resultado = resultado.filter((p) => p.orgao === orgaoFiltro);
+  }
+
+  return resultado;
 }
 
 // Monta a linha do tempo de um paciente até a data limite.
@@ -392,6 +429,7 @@ export function montarHistorico(
 
   return {
     paciente: ultimo.paciente,
+    orgao: ateData[0].orgao,
     statusNaData: statusDepoisDe(ultimo.tipo),
     posicaoNaData: naLista ? naLista.posicao : null,
     motivoRemocao: ultimo.tipo === 'REMOCAO' ? ultimo.motivo : null,

@@ -100,10 +100,16 @@ test('FabricFalso deve derivar posicoes unicas de 1 a 24 para os pacientes ativo
   assert.equal(suspensos.length, 4, 'Devem restar 4 pacientes suspensos');
   assert.equal(removidos.length, 8, 'Devem haver 8 pacientes removidos');
 
-  // Posicoes dos ativos devem ser exatamente de 1 a 24 consecutivas
-  const posicoesAtivos = ativos.map((p) => p.posicao as number).sort((a, b) => a - b);
-  const esperado = Array.from({ length: 24 }, (_, i) => i + 1);
-  assert.deepEqual(posicoesAtivos, esperado, 'Posicoes dos ativos devem ser unicas de 1 a 24');
+  // Posicoes dos ativos devem ser consecutivas de 1 a N dentro de cada orgao (v1.4)
+  const orgaosAtivos = new Set(ativos.map((p) => p.orgao));
+  assert.ok(orgaosAtivos.size > 1, 'Devem haver pacientes ativos em múltiplos órgãos');
+
+  for (const orgao of orgaosAtivos) {
+    const doOrgao = ativos.filter((p) => p.orgao === orgao);
+    const posicoes = doOrgao.map((p) => p.posicao as number).sort((a, b) => a - b);
+    const esperado = Array.from({ length: doOrgao.length }, (_, i) => i + 1);
+    assert.deepEqual(posicoes, esperado, `Posicoes dos ativos de ${orgao} devem ser de 1 a ${doOrgao.length}`);
+  }
 
   // Suspensos e removidos devem ter posicao null
   for (const s of suspensos) {

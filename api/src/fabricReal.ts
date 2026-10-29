@@ -200,12 +200,14 @@ async function linhaDoTempo(pseudonimo: string, dataLimiteISO?: string): Promise
   return consultarComoSnt('LinhaDoTempo', [pseudonimo, dataLimiteISO ?? '']);
 }
 
-async function listaNaData(dataISO: string): Promise<any> {
-  // O chaincode devolve so o array de pacientes (contrato v1.3, secao 3.3).
+async function listaNaData(dataISO: string, orgaoFiltro?: string): Promise<any> {
+  // O chaincode devolve so o array de pacientes (contrato v1.4, secao 3.3).
   // A API envelopa no formato da rota GET /lista, igual ao fabricFalso.
-  const pacientes = (await consultarComoSnt('ListaNaData', [dataISO])) ?? [];
+  const args = orgaoFiltro ? [dataISO, orgaoFiltro] : [dataISO, ''];
+  const pacientes = (await consultarComoSnt('ListaNaData', args)) ?? [];
   return {
     dataConsulta: dataISO,
+    ...(orgaoFiltro ? { orgaoFiltro } : {}),
     totalPacientes: pacientes.length,
     pacientes,
   };

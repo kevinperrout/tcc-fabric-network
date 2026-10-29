@@ -1,4 +1,4 @@
-// Script rapido para testar todos os endpoints da API (Contrato v1.3)
+// Script rapido para testar todos os endpoints da API (Contrato v1.4)
 // Pseudonimo de teste no formato do contrato: 64 caracteres hexadecimais
 const PSEUDO = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 async function testar() {
@@ -39,6 +39,7 @@ async function testar() {
       idEventoOrigem: 'SNT-000100',
       paciente: PSEUDO,
       tipo: 'INCLUSAO',
+      orgao: 'RIM',
       cet: 'CET-RJ',
       dataOcorrencia: '2026-02-30T10:00:00.000Z',
       sequencia: 1,
@@ -51,6 +52,7 @@ async function testar() {
     idEventoOrigem: 'SNT-000101',
     paciente: PSEUDO,
     tipo: 'INCLUSAO',
+    orgao: 'RIM',
     cet: 'CET-RJ',
     dataOcorrencia: '2026-03-01T10:00:00.000Z',
     sequencia: 1,
@@ -81,6 +83,7 @@ async function testar() {
     idEventoOrigem: 'SNT-000102',
     paciente: PSEUDO,
     tipo: 'SUSPENSAO',
+    orgao: 'RIM',
     cet: 'CET-RJ',
     dataOcorrencia: '2026-03-10T14:30:00.000Z',
     sequencia: 2,
@@ -118,13 +121,13 @@ async function testar() {
   const resDataInvalidaQuery = await fetch(`${baseUrl}/lista?data=abc`);
   console.log('Status:', resDataInvalidaQuery.status, await resDataInvalidaQuery.json());
 
-  console.log('\n--- 10. Testando GET /lista?data=2026-03-05 (na data da inclusao, antes da suspensao) ---');
-  const resListaPassada = await fetch(`${baseUrl}/lista?data=2026-03-05`);
+  console.log('\n--- 10. Testando GET /lista?data=2026-03-05&orgao=RIM ---');
+  const resListaPassada = await fetch(`${baseUrl}/lista?data=2026-03-05&orgao=RIM`);
   console.log('Status:', resListaPassada.status, JSON.stringify(await resListaPassada.json(), null, 2));
 
-  console.log('\n--- 11. Testando GET /lista?data=2026-03-15 (apos a suspensao) ---');
-  const resListaAtual = await fetch(`${baseUrl}/lista?data=2026-03-15`);
-  console.log('Status:', resListaAtual.status, JSON.stringify(await resListaAtual.json(), null, 2));
+  console.log('\n--- 11. Testando GET /lista?data=2026-03-15&orgao=CORACAO (esperado vazia) ---');
+  const resListaCoracao = await fetch(`${baseUrl}/lista?data=2026-03-15&orgao=CORACAO`);
+  console.log('Status:', resListaCoracao.status, JSON.stringify(await resListaCoracao.json(), null, 2));
 }
 
 testar().catch(console.error);

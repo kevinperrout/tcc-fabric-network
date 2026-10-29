@@ -45,12 +45,13 @@ rotasEventos.post('/eventos', async (req: Request, res: Response): Promise<void>
   const checagemData = validarDataIsoUtc(req.body.dataOcorrencia);
   const dataNormalizada = checagemData.normalizada!;
 
-  // Whitelist estrita: monta o evento EXCLUSIVAMENTE com os campos do contrato v1.2
+  // Whitelist estrita: monta o evento EXCLUSIVAMENTE com os campos do contrato v1.4
   // Garantia total de que dados sensiveis (nomeReal, CPF) nao entrem no ledger imutavel
   const evento: Evento = {
     idEventoOrigem: req.body.idEventoOrigem,
     paciente: req.body.paciente,
     tipo: req.body.tipo,
+    orgao: req.body.orgao,
     cet: req.body.cet,
     dataOcorrencia: dataNormalizada,
     sequencia: req.body.sequencia,

@@ -45,7 +45,7 @@ async function executarSimulacao() {
     }
 
     process.stdout.write(
-      `[${indiceFormatado}/100] ${evento.idEventoOrigem} | ${evento.cet} | ${evento.tipo.padEnd(12, ' ')} ${extraInfo.padEnd(20, ' ')} -> `
+      `[${indiceFormatado}/100] ${evento.idEventoOrigem} | ${evento.cet} | ${evento.orgao.padEnd(8, ' ')} | ${evento.tipo.padEnd(12, ' ')} ${extraInfo.padEnd(20, ' ')} -> `
     );
 
     const resultado = await enviarEventoParaApi(evento, config);
