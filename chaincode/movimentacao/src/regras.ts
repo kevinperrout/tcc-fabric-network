@@ -193,14 +193,14 @@ export function lerEvento(eventoJSON: string): Evento {
 
 // Cada CET é uma organização da rede. O MSP ID diz de qual organização é o certificado de quem enviou.
 const CET_DE_CADA_ORGANIZACAO: Record<string, Cet> = {
-  Org1MSP: 'CET-RJ',
-  Org2MSP: 'CET-SP',
+  CetRjMSP: 'CET-RJ',
+  CetSpMSP: 'CET-SP',
 };
 
 export function conferirCetDeQuemAssinou(evento: Evento, mspDeQuemAssinou: string): void {
   const cetDeQuemAssinou = CET_DE_CADA_ORGANIZACAO[mspDeQuemAssinou];
   if (cetDeQuemAssinou === undefined) {
-    // Ex.: o SNT (Org3MSP) aprova as movimentações, mas não registra eventos de CET.
+    // Ex.: o SNT (SntMSP) aprova as movimentações, mas não registra eventos de CET.
     throw erro('CET_NAO_AUTORIZADA', `a organização ${mspDeQuemAssinou} não registra movimentações`);
   }
   if (cetDeQuemAssinou !== evento.cet) {

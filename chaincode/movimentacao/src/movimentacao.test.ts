@@ -32,7 +32,7 @@ class LedgerFalso {
   estado = new Map<string, Buffer>();
   gravacoes: string[] = []; // tudo que foi gravado, na ordem (para comparar dois peers)
   numeroTx = 0;
-  msp = 'Org1MSP'; // organização de quem "assina" a próxima transação
+  msp = 'CetRjMSP'; // organização de quem "assina" a próxima transação
 
   // Monta o ctx que o chaincode recebe em cada transação
   ctx(): any {
@@ -104,13 +104,13 @@ function evento(campos: Record<string, any>): string {
 }
 
 // Grava um evento assinando como a organização informada
-async function registrar(ledger: LedgerFalso, json: string, msp = 'Org1MSP') {
+async function registrar(ledger: LedgerFalso, json: string, msp = 'CetRjMSP') {
   ledger.msp = msp;
   return JSON.parse(await cc.RegistrarMovimentacao(ledger.ctx(), json));
 }
 
 // Confere se a gravação foi recusada com o código esperado no começo da mensagem
-async function recusa(ledger: LedgerFalso, json: string, codigo: string, msp = 'Org1MSP') {
+async function recusa(ledger: LedgerFalso, json: string, codigo: string, msp = 'CetRjMSP') {
   ledger.msp = msp;
   await assert.rejects(cc.RegistrarMovimentacao(ledger.ctx(), json), (e: any) => e.message.startsWith(`${codigo}:`));
 }
@@ -181,8 +181,8 @@ test('recusa campo fora do contrato, nome no lugar do pseudônimo, data impossí
 
 test('recusa evento da CET-RJ assinado pela CET-SP e evento assinado pelo SNT', async () => {
   const ledger = new LedgerFalso();
-  await recusa(ledger, evento({}), 'CET_NAO_AUTORIZADA', 'Org2MSP');
-  await recusa(ledger, evento({}), 'CET_NAO_AUTORIZADA', 'Org3MSP');
+  await recusa(ledger, evento({}), 'CET_NAO_AUTORIZADA', 'CetSpMSP');
+  await recusa(ledger, evento({}), 'CET_NAO_AUTORIZADA', 'SntMSP');
   assert.equal(ledger.estado.size, 0);
 });
 
@@ -223,7 +223,7 @@ test('recusa a CET-SP movimentando paciente incluído pela CET-RJ', async () => 
   const ledger = new LedgerFalso();
   await registrar(ledger, evento({}));
   // Aqui a CET-SP assina um evento da própria CET-SP (passa na regra 2), mas o paciente é da CET-RJ
-  await recusa(ledger, evento({ idEventoOrigem: 'SNT-0002', tipo: 'SUSPENSAO', cet: 'CET-SP', sequencia: 2 }), 'TRANSICAO_INVALIDA', 'Org2MSP');
+  await recusa(ledger, evento({ idEventoOrigem: 'SNT-0002', tipo: 'SUSPENSAO', cet: 'CET-SP', sequencia: 2 }), 'TRANSICAO_INVALIDA', 'CetSpMSP');
 });
 
 test('recusa sequência pulada e data voltando no tempo', async () => {
@@ -245,9 +245,9 @@ async function cenario(): Promise<LedgerFalso> {
   const ledger = new LedgerFalso();
   await registrar(ledger, evento({}));
   await registrar(ledger, evento({ idEventoOrigem: 'SNT-0002', paciente: B, dataOcorrencia: '2026-01-20T10:00:00.000Z' }));
-  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0003', paciente: C, cet: 'CET-SP', dataOcorrencia: '2026-01-25T10:00:00.000Z' }), 'Org2MSP');
+  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0003', paciente: C, cet: 'CET-SP', dataOcorrencia: '2026-01-25T10:00:00.000Z' }), 'CetSpMSP');
   await registrar(ledger, evento({ idEventoOrigem: 'SNT-0004', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-02-01T10:00:00.000Z' }));
-  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0005', paciente: C, cet: 'CET-SP', tipo: 'REMOCAO', motivo: 'transplante', sequencia: 2, dataOcorrencia: '2026-02-10T10:00:00.000Z' }), 'Org2MSP');
+  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0005', paciente: C, cet: 'CET-SP', tipo: 'REMOCAO', motivo: 'transplante', sequencia: 2, dataOcorrencia: '2026-02-10T10:00:00.000Z' }), 'CetSpMSP');
   await registrar(ledger, evento({ idEventoOrigem: 'SNT-0006', tipo: 'REATIVACAO', sequencia: 3, dataOcorrencia: '2026-02-15T10:00:00.000Z' }));
   return ledger;
 }
