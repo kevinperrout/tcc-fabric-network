@@ -13,6 +13,7 @@ build/
 .env
 .env.local
 .env.*.local
+rede/segredos.env
 *.pem
 *.key
 *.crt

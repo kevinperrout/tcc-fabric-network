@@ -38,7 +38,7 @@ for arg in "$@"; do
       echo ""
       echo "Opcoes:"
       echo "  --start, --up     Faz o setup e ja inicia a API e o Portal via docker compose"
-      echo "  --fabric, --all   Tambem executa network/instalar-fabric.sh para instalar binarios e imagens do Fabric"
+      echo "  --fabric, --all   Tambem executa rede/cefet/1-preparar-maquina.sh para instalar binarios e imagens do Fabric"
       echo "  --help, -h        Exibe esta ajuda"
       exit 0
       ;;
@@ -181,15 +181,18 @@ else
 fi
 
 # ------------------------------------------------------------------------------
-# 7. (Opcional) Instalacao do Hyperledger Fabric 2.5 LTS (via network/)
+# 7. (Opcional) Instalacao do Hyperledger Fabric 2.5 LTS (via rede/)
 # ------------------------------------------------------------------------------
 if [ "$INSTALAR_FABRIC" = true ]; then
-  if [ -f "$SCRIPT_DIR/network/instalar-fabric.sh" ]; then
-    info "Executando script de instalacao do Fabric (network/instalar-fabric.sh)..."
-    bash "$SCRIPT_DIR/network/instalar-fabric.sh"
-    ok "Instalacao do Fabric concluida com sucesso via network/instalar-fabric.sh."
+  if [ -f "$SCRIPT_DIR/rede/cefet/1-preparar-maquina.sh" ]; then
+    info "Executando rede/cefet/1-preparar-maquina.sh (programas e imagens do Fabric)..."
+    if bash "$SCRIPT_DIR/rede/cefet/1-preparar-maquina.sh"; then
+      ok "Programas e imagens do Fabric prontos."
+    else
+      warn "rede/cefet/1-preparar-maquina.sh falhou. Se o usuario acabou de entrar no grupo docker, entre de novo no terminal e rode o script outra vez."
+    fi
   else
-    warn "Script network/instalar-fabric.sh nao encontrado. Consulte a pasta network/."
+    warn "Script rede/cefet/1-preparar-maquina.sh nao encontrado. Consulte rede/README.md."
   fi
 fi
 

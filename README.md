@@ -54,7 +54,7 @@ tcc-fabric-network/
 ├── api/            # API REST em Express/TypeScript e integracao Fabric Gateway
 ├── simulador/      # Simulador de eventos de movimentacao do SNT
 ├── portal/         # Interface web para consulta publica de pacientes e lista
-├── network/        # Configuracao da rede Fabric, CA e Orderer
+├── rede/           # Scripts da rede Fabric: rede comum do CEFET (CA e orderer) e projetos (ver rede/README.md)
 ├── chaincode/      # Smart contract de movimentacao em TypeScript
 └── docs/           # Contrato de interfaces (contrato.md) e Coleção Postman (postman_collection.json)
 ```
@@ -135,17 +135,15 @@ docker compose down
 
 Por padrão a API executa com o chaincode em memória para testes (`fabricTestes.ts`). Para gravar e consultar na rede Hyperledger Fabric real:
 
-> **Dica (Atalho 1-Comando):** Para rodar todos os passos acima de uma vez só (subir rede, instalar chaincode, subir API e rodar os 100 eventos), use o atalho:
-> ```bash
-> bash network/iniciar-rede-teste.sh
-> # Ou sem disparar os 100 eventos: bash network/iniciar-rede-teste.sh --sem-simulador
-> # Para parar tudo: bash network/parar-rede-teste.sh
-> ```
-
 ```bash
-# 1. Rede no ar e chaincode instalado (ver network/README.md)
-bash network/subir-rede.sh
-bash network/instalar-chaincode.sh
+# 1. Rede no ar e chaincode instalado (ver rede/README.md)
+rede/cefet/1-preparar-maquina.sh
+rede/cefet/2-subir-ca.sh
+rede/cefet/3-subir-orderer.sh
+rede/projeto/1-organizacoes.sh lista-espera
+rede/projeto/2-canal.sh lista-espera
+rede/projeto/3-peers.sh lista-espera
+rede/projeto/4-chaincode.sh lista-espera
 
 # 2. API ligada à rede (o segundo arquivo troca só o que muda)
 docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d --build api

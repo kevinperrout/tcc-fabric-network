@@ -3,9 +3,7 @@
 # Este arquivo é usado JUNTO com o docker-compose.yml e só muda o que for preciso:
 #   docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d --build api
 #
-# Antes, a rede precisa estar no ar com o chaincode instalado:
-#   bash network/subir-rede.sh
-#   bash network/instalar-chaincode.sh
+# Antes, a rede precisa estar no ar com o chaincode instalado (ver rede/README.md).
 #
 # Se a rede for derrubada e subida de novo, os certificados mudam: reinicie a API depois.
 
