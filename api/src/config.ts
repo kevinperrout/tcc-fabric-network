@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import os from 'os';
 import path from 'path';
 
 // Carrega as variaveis do arquivo .env
@@ -8,8 +9,8 @@ dotenv.config({ path: path.resolve(__dirname, '../.env') });
 // Cada organizacao tem o seu peer e o seu usuario (User1), com certificado e chave proprios.
 export interface OrganizacaoFabric {
   nome: string;      // nome usado no TCC (CET-RJ, CET-SP, SNT)
-  mspId: string;     // identificador da organizacao dentro do Fabric (Org1MSP...)
-  dominio: string;   // dominio dos certificados (org1.example.com...)
+  mspId: string;     // identificador da organizacao dentro do Fabric (CetRjMSP, CetSpMSP, SntMSP)
+  dominio: string;   // nome/pasta da organizacao nos certificados (cetrj, cetsp, snt)
   endpoint: string;  // endereco do peer (host:porta)
 }
 
@@ -30,32 +31,31 @@ export const config = {
     canal: process.env.CANAL_FABRIC || 'lista-espera',
     chaincode: process.env.CHAINCODE_NOME || 'movimentacao',
 
-    // Pasta "organizations" da test-network, onde ficam os certificados e as chaves.
-    // Por padrao e a do fabric-samples ao lado do repositorio (~/tcc2/fabric-samples).
-    // Essa pasta NUNCA vai para o Git.
+    // Pasta "organizacoes" do projeto na rede Fabric (gerada por rede/projeto/1-organizacoes.sh).
+    // Por padrao fica em ~/projetos/lista-espera/organizacoes. Essa pasta NUNCA vai para o Git.
     pastaOrganizacoes:
       process.env.FABRIC_ORGANIZACOES_DIR ||
-      path.resolve(__dirname, '../../../fabric-samples/test-network/organizations'),
+      path.join(os.homedir(), 'projetos/lista-espera/organizacoes'),
 
     // Quem grava: cada CET assina com o proprio usuario, pelo proprio peer
     rj: {
       nome: 'CET-RJ',
-      mspId: process.env.MSP_ID_RJ || 'Org1MSP',
-      dominio: process.env.DOMINIO_RJ || 'org1.example.com',
+      mspId: process.env.MSP_ID_RJ || 'CetRjMSP',
+      dominio: process.env.DOMINIO_RJ || 'cetrj',
       endpoint: process.env.PEER_ENDPOINT_RJ || 'localhost:7051',
     } as OrganizacaoFabric,
     sp: {
       nome: 'CET-SP',
-      mspId: process.env.MSP_ID_SP || 'Org2MSP',
-      dominio: process.env.DOMINIO_SP || 'org2.example.com',
+      mspId: process.env.MSP_ID_SP || 'CetSpMSP',
+      dominio: process.env.DOMINIO_SP || 'cetsp',
       endpoint: process.env.PEER_ENDPOINT_SP || 'localhost:9051',
     } as OrganizacaoFabric,
 
     // Quem consulta: o SNT, pelo peer dele (as leituras do portal saem do ledger do SNT)
     snt: {
       nome: 'SNT',
-      mspId: process.env.MSP_ID_SNT || 'Org3MSP',
-      dominio: process.env.DOMINIO_SNT || 'org3.example.com',
+      mspId: process.env.MSP_ID_SNT || 'SntMSP',
+      dominio: process.env.DOMINIO_SNT || 'snt',
       endpoint: process.env.PEER_ENDPOINT_SNT || 'localhost:11051',
     } as OrganizacaoFabric,
   },

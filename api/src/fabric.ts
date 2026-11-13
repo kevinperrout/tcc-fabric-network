@@ -6,13 +6,13 @@
 // num bloco.
 //
 // Quem assina o que:
-//   - gravacao de uma movimentacao: o usuario da CET dona do token (CET-RJ = Org1, CET-SP = Org2),
+//   - gravacao de uma movimentacao: o usuario da CET dona do token (CET-RJ = CetRjMSP, CET-SP = CetSpMSP),
 //     pelo peer da propria CET. Pedimos o endosso da CET e do SNT, que e o que a politica exige:
-//     AND('Org3MSP.peer', OR('Org1MSP.peer','Org2MSP.peer')).
-//   - consultas (portal): o usuario do SNT (Org3), pelo peer do SNT. Assim o que o portal mostra
+//     AND('SntMSP.peer', OR('CetRjMSP.peer','CetSpMSP.peer')).
+//   - consultas (portal): o usuario do SNT (SntMSP), pelo peer do SNT. Assim o que o portal mostra
 //     sai do ledger guardado pelo SNT.
 //
-// Os certificados e as chaves ficam na pasta "organizations" da test-network, fora do Git.
+// Os certificados e as chaves ficam na pasta "organizacoes" do projeto (gerada em rede/), fora do Git.
 
 import * as grpc from '@grpc/grpc-js';
 import { connect, Contract, Gateway, Network, signers, StatusCode } from '@hyperledger/fabric-gateway';
@@ -101,16 +101,16 @@ function conectar(org: OrganizacaoFabric): Conexao {
   const existente = conexoes.get(org.mspId);
   if (existente) return existente;
 
-  // Caminhos dentro da pasta "organizations" (mesma estrutura da test-network)
-  const pastaOrg = path.join(config.fabric.pastaOrganizacoes, 'peerOrganizations', org.dominio);
-  const pastaMsp = path.join(pastaOrg, 'users', `User1@${org.dominio}`, 'msp');
+  // Caminhos dentro da pasta "organizacoes" do projeto (gerada por rede/projeto/1-organizacoes.sh)
+  const pastaOrg = path.join(config.fabric.pastaOrganizacoes, org.dominio);
+  const pastaMsp = path.join(pastaOrg, 'usuarios', `User1@${org.dominio}`, 'msp');
 
   // Identidade: certificado X.509 do usuario (diz quem assina e de qual organizacao)
   const certificado = lerArquivoDaPasta(path.join(pastaMsp, 'signcerts'), `Certificado do User1 da ${org.nome}`);
   // Chave privada: usada para assinar as propostas e transacoes
   const chave = lerArquivoDaPasta(path.join(pastaMsp, 'keystore'), `Chave privada do User1 da ${org.nome}`);
-  // Certificado da CA de TLS da organizacao: serve para confiar no peer na conexao segura
-  const caTls = fs.readFileSync(path.join(pastaOrg, 'tlsca', `tlsca.${org.dominio}-cert.pem`));
+  // Certificado da CA de TLS do peer da organizacao: serve para confiar no peer na conexao segura
+  const caTls = fs.readFileSync(path.join(pastaOrg, 'peers', `peer0.${org.dominio}`, 'tls', 'ca.crt'));
 
   // Conexao gRPC com TLS. O certificado TLS do peer foi emitido para o nome peer0.<dominio>,
   // entao avisamos esse nome mesmo quando conectamos por "localhost".

@@ -71,7 +71,7 @@ TARGET_USER="${SUDO_USER:-$(whoami)}"
 # ------------------------------------------------------------------------------
 # 2. Tratamento de Proxy de Rede (Comum em servidores corporativos / CEFET)
 # ------------------------------------------------------------------------------
-NO_PROXY_PADRAO="localhost,127.0.0.1,::1,snt-network,api,simulador,peer0.org1.example.com,peer0.org2.example.com,peer0.org3.example.com,orderer.example.com"
+NO_PROXY_PADRAO="localhost,127.0.0.1,::1,snt-network,api,simulador,peer0.cetrj,peer0.cetsp,peer0.snt,orderer.cefet"
 
 if [ -n "${HTTP_PROXY:-}" ] || [ -n "${http_proxy:-}" ] || [ -n "${HTTPS_PROXY:-}" ] || [ -n "${https_proxy:-}" ]; then
   warn "Proxy detectado nas variaveis de ambiente."

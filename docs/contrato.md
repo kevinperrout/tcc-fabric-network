@@ -83,7 +83,7 @@ O chaincode roda dentro dos peers do Fabric e é invocado pela API por meio do F
 O chaincode confere tudo sozinho, sem depender da validação da API, porque o que entra no ledger não pode ser apagado. São regras de consistência dos dados, não regras médicas (compatibilidade e prioridade continuam com o SNT).
 
 1. **Formato:** só os campos da Seção 1.2, com os tipos e formatos de lá (incluindo `paciente`, `idEventoOrigem`, `orgao` e `dataOcorrencia`).
-2. **CET de quem assina:** a CET do evento precisa ser a organização que assinou a transação (Org1MSP = CET-RJ, Org2MSP = CET-SP).
+2. **CET de quem assina:** a CET do evento precisa ser a organização que assinou a transação (CetRjMSP = CET-RJ, CetSpMSP = CET-SP).
 3. **Duplicata:** `idEventoOrigem` já gravado é recusado.
 4. **Transições válidas:**
    * `INCLUSAO`: só para paciente que ainda não existe, com `sequencia` 1;

@@ -38,9 +38,9 @@ Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **CEFET/RJ
  │   Portal Público    │   GET /lista?data=...                          ▼
  │  (Consulta Cidadão) │ ─────────────────────────────────> ┌────────────────────────┐
  └─────────────────────┘                                    │  Rede Fabric (Canal)   │
-                                                            │  - Peer Org1 (CET-RJ)  │
-                                                            │  - Peer Org2 (CET-SP)  │
-                                                            │  - Peer Org3 (SNT)     │
+                                                            │  - Peer CetRj (CET-RJ) │
+                                                            │  - Peer CetSp (CET-SP) │
+                                                            │  - Peer Snt (SNT)      │
                                                             │  - Chaincode CouchDB   │
                                                             └────────────────────────┘
 ```
@@ -158,17 +158,17 @@ docker compose -f docker-compose.yml -f docker-compose.fabric.yml run --rm simul
 
 
 O `docker-compose.fabric.yml`:
-- coloca a API na rede Docker do Fabric (`fabric_test`), onde cada peer é encontrado pelo nome;
-- monta a pasta `fabric-samples/test-network/organizations` (certificados e chaves) **só para leitura**. Essa pasta fica fora do repositório e nunca vai para o Git;
+- coloca a API na rede Docker do Fabric (`rede-cefet`), onde cada peer é encontrado pelo nome;
+- monta a pasta `~/projetos/lista-espera/organizacoes` (certificados e chaves) **só para leitura**. Essa pasta fica fora do repositório e nunca vai para o Git;
 - sobe o `configtxlator` (imagem oficial `hyperledger/fabric-tools`), usado pelo botão "Ver na blockchain".
 
 Quem assina cada operação:
 
 | Operação | Identidade | Peer usado |
 |---|---|---|
-| `POST /eventos` com token da CET-RJ | `User1` da Org1MSP (CET-RJ) | `peer0.org1`, endosso da CET-RJ e do SNT |
-| `POST /eventos` com token da CET-SP | `User1` da Org2MSP (CET-SP) | `peer0.org2`, endosso da CET-SP e do SNT |
-| Consultas do portal e `/fabric/...` | `User1` da Org3MSP (SNT) | `peer0.org3` |
+| `POST /eventos` com token da CET-RJ | `User1` da CetRjMSP (CET-RJ) | `peer0.cetrj`, endosso da CET-RJ e do SNT |
+| `POST /eventos` com token da CET-SP | `User1` da CetSpMSP (CET-SP) | `peer0.cetsp`, endosso da CET-SP e do SNT |
+| Consultas do portal e `/fabric/...` | `User1` da SntMSP (SNT) | `peer0.snt` |
 
 Se a rede for derrubada e subida de novo, os certificados mudam: reinicie a API (`docker compose -f docker-compose.yml -f docker-compose.fabric.yml restart api`).
 

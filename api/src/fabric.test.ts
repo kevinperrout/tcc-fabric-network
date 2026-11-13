@@ -6,7 +6,7 @@ import { traduzirErro, nomeDoStatus } from './fabric';
 
 // Imita o erro da biblioteca fabric-gateway: mensagem principal + lista "details" de cada peer
 function erroDoGateway(code: number, message: string, detalhes: string[]) {
-  return { code, message, details: detalhes.map((m) => ({ address: 'peer', mspId: 'Org3MSP', message: m })) };
+  return { code, message, details: detalhes.map((m) => ({ address: 'peer', mspId: 'SntMSP', message: m })) };
 }
 
 test('codigo do chaincode dentro de details vira o codigo do erro', () => {
