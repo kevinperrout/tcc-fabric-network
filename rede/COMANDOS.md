@@ -576,6 +576,37 @@ peer lifecycle chaincode querycommitted --channelID lista-espera --name moviment
 
 Esperado: `Version: 8d2d52f5a4af, Sequence: 1` e `Approvals: [CetRjMSP: true, CetSpMSP: true, SntMSP: true]`.
 
+## `projeto/exportar-certificados.sh lista-espera`
+
+Nos comandos abaixo, a organização é a CET-RJ. A CET-SP e o SNT recebem os mesmos.
+
+**Passo 1/3: User1 e certificado de TLS do peer de cada organização.** Numa pasta temporária, só o que a aplicação precisa:
+
+```bash
+T=$(mktemp -d)
+mkdir -p $T/organizacoes/cetrj/usuarios/User1@cetrj/msp/{signcerts,keystore} $T/organizacoes/cetrj/peers/peer0.cetrj/tls
+cp $P/organizacoes/cetrj/usuarios/User1@cetrj/msp/signcerts/* $T/organizacoes/cetrj/usuarios/User1@cetrj/msp/signcerts/
+cp $P/organizacoes/cetrj/usuarios/User1@cetrj/msp/keystore/*  $T/organizacoes/cetrj/usuarios/User1@cetrj/msp/keystore/
+cp $P/organizacoes/cetrj/peers/peer0.cetrj/tls/ca.crt          $T/organizacoes/cetrj/peers/peer0.cetrj/tls/
+```
+
+- **O que não vai:** o `Admin`, o certificado e a chave do peer, a CA e o registrador. Só o `User1`, que grava e consulta pelo chaincode, e o `ca.crt`, que serve para confiar no TLS do peer.
+- **Mesma estrutura de pastas:** a aplicação acha os arquivos nos mesmos caminhos que eles têm na máquina da rede.
+
+**Passo 2/3: gravar o arquivo.**
+
+```bash
+chmod -R go-rwx $T/organizacoes
+tar -czf $P/aplicacao-lista-espera.tar.gz -C $T organizacoes
+chmod 600 $P/aplicacao-lista-espera.tar.gz
+tar -tzf $P/aplicacao-lista-espera.tar.gz
+```
+
+- **`chmod`:** o arquivo leva chaves privadas, então só o dono lê.
+- **`-C $T organizacoes`:** dentro do arquivo, os caminhos começam em `organizacoes/`. Aberto em `~/projetos/lista-espera`, ele recria `~/projetos/lista-espera/organizacoes/...`.
+
+**Passo 3/3:** mostra os endereços dos peers (`peer0.cetrj:7051`, `peer0.cetsp:9051`, `peer0.snt:11051`), os MSP, o canal e o chaincode, que a aplicação precisa configurar. Não roda nenhum comando.
+
 ## `projeto/identidade.sh lista-espera cetrj User1`
 
 Não muda nada na rede. Só escreve na tela os `export` do `usar_identidade` (como no `3-peers.sh`), agora com o `User1`, e mais três variáveis:

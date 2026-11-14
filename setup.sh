@@ -145,18 +145,18 @@ if ! id -nG "$TARGET_USER" | grep -qw "docker"; then
 fi
 
 # ------------------------------------------------------------------------------
-# 5. Instalacao do Node.js 20 LTS (para testes ou execucao local direta)
+# 5. Instalacao do Node.js 22 LTS (para testes ou execucao local direta)
 # ------------------------------------------------------------------------------
 NODE_ATUAL=""
 if command -v node >/dev/null 2>&1; then
   NODE_ATUAL=$(node -v | tr -d 'v' | cut -d'.' -f1)
 fi
 
-if [ -n "$NODE_ATUAL" ] && [ "$NODE_ATUAL" -ge 20 ]; then
+if [ -n "$NODE_ATUAL" ] && [ "$NODE_ATUAL" -ge 22 ]; then
   ok "Node.js $(node -v) ja instalado e compativel."
 else
-  info "Instalando Node.js 20 LTS via NodeSource..."
-  curl -fsSL https://deb.nodesource.com/setup_20.x | $SUDO -E bash - >/dev/null 2>&1
+  info "Instalando Node.js 22 LTS via NodeSource..."
+  curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash - >/dev/null 2>&1
   $SUDO apt-get install -y -qq nodejs
   ok "Node.js $(node -v) e npm $(npm -v) instalados."
 fi

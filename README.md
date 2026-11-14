@@ -1,7 +1,7 @@
 [![Hyperledger Fabric](https://img.shields.io/badge/Hyperledger_Fabric-2.5_LTS-2F3134?style=for-the-badge&logo=hyperledger&logoColor=white)](https://hyperledger-fabric.readthedocs.io/en/release-2.5/)
 [![Swagger](https://img.shields.io/badge/Swagger-OpenAPI_3.0-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](http://localhost:3000/api-docs)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Node.js](https://img.shields.io/badge/Node.js-20+_LTS-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-22_LTS-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Docker](https://img.shields.io/badge/Docker-WSL2_Ubuntu_24.04-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 
 # Rastreabilidade e Auditoria do SNT com Hyperledger Fabric
@@ -16,11 +16,11 @@ Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **CEFET/RJ
 ## Características Principais
 
 - **Event Sourcing:** Cada alteração na lista de espera é registrada como um evento imutável em ledger distribuído.
-- **Rede Permissionada:** Três organizações consorciadas no canal `lista-espera`: Org1 (CET-RJ), Org2 (CET-SP) e Org3 (SNT Nacional como auditor).
+- **Rede Permissionada:** Três organizações consorciadas no canal `lista-espera`: CetRjMSP (CET-RJ), CetSpMSP (CET-SP) e SntMSP (SNT Nacional como auditor), num orderer da organização de infraestrutura do CEFET (CefetMSP).
 - **Privacidade e LGPD:** Pacientes identificados exclusivamente por pseudônimos criptográficos (HMAC-SHA256). Dados pessoais sensíveis não trafegam e não são gravados na blockchain.
 - **Consultas Temporais Determinísticas:** Reconstrução do estado exato da lista e da posição do paciente em qualquer data passada via consultas de histórico.
 - **Portal de Auditoria e Transparência:** Interface web com auditoria temporal, filtro por CET (CET-RJ e CET-SP), filtro por órgão, busca direta por RGCT ou pseudônimo e botão de cópia rápida.
-- **Política de Endosso:** Transações submetidas pelas CETs exigem validação e endosso mandatório do SNT (`AND('Org3MSP.peer', OR('Org1MSP.peer','Org2MSP.peer'))`).
+- **Política de Endosso:** Transações submetidas pelas CETs exigem validação e endosso mandatório do SNT (`AND('SntMSP.peer', OR('CetRjMSP.peer','CetSpMSP.peer'))`).
 - **Integração Não-Invasiva:** Atua como camada auxiliar receptora das movimentações já registradas pelo sistema legado do SNT.
 
 ---
@@ -76,14 +76,14 @@ tcc-fabric-network/
 
 - **Linux / WSL 2** (Ubuntu 22.04 / 24.04 LTS ou Debian 12)
 - **Docker e Docker Compose** (instalados automaticamente via `setup.sh`)
-- **Node.js** (v20+ LTS) e **npm**
+- **Node.js** (v22 LTS) e **npm**
 - **Hyperledger Fabric** v2.5.16 LTS e **Fabric CA** v1.5.15
 
 ---
 
 ## Instalação Rápida no Servidor (`setup.sh`)
 
-Para configurar um servidor Linux do zero (incluindo tratamento de proxies de rede, instalação do Docker, Node.js 20 LTS, arquivos `.env` e compilação dos contêineres):
+Para configurar um servidor Linux do zero (incluindo tratamento de proxies de rede, instalação do Docker, Node.js 22 LTS, arquivos `.env` e compilação dos contêineres):
 
 ```bash
 # Executar o script de provisionamento:
@@ -99,7 +99,7 @@ chmod +x setup.sh
 2. **Tratamento de Proxy:** Detecta proxies de rede (comuns em redes acadêmicas e corporativas) e ajusta `NO_PROXY` para evitar bloqueios nas comunicações locais e contêineres Docker.
 3. **Docker Engine e Plugin Compose:** Configura o repositório oficial da Docker e instala a versão estável mais recente.
 4. **Permissões de Usuário:** Adiciona o usuário atual ao grupo `docker` (dispensando o uso contínuo de `sudo`).
-5. **Node.js 20 LTS:** Instala o Node.js e npm via NodeSource caso ainda não estejam presentes.
+5. **Node.js 22 LTS:** Instala o Node.js e npm via NodeSource caso ainda não estejam presentes.
 6. **Configuração de Ambiente:** Cria os arquivos `.env` em `api/` e `simulador/` a partir dos arquivos `.env.exemplo`.
 7. **Build dos Contêineres:** Compila as imagens Docker da API REST (com o Portal embutido) e do Simulador.
 
@@ -133,10 +133,11 @@ docker compose down
 
 ## Executando com a rede Fabric real
 
-Por padrão a API executa com o chaincode em memória para testes (`fabricTestes.ts`). Para gravar e consultar na rede Hyperledger Fabric real:
+Por padrão a API executa com o chaincode em memória para testes (`fabricTestes.ts`). Para gravar e consultar na rede Hyperledger Fabric real, a rede e a aplicação podem ficar em máquinas separadas (é o caso do CEFET) ou na mesma máquina. A aplicação só precisa alcançar as portas dos peers (7051, 9051 e 11051) na máquina da rede.
+
+**1. Na máquina da rede:** rede no ar, chaincode instalado e os certificados que a aplicação precisa (ver `rede/README.md`).
 
 ```bash
-# 1. Rede no ar e chaincode instalado (ver rede/README.md)
 rede/cefet/1-preparar-maquina.sh
 rede/cefet/2-subir-ca.sh
 rede/cefet/3-subir-orderer.sh
@@ -145,20 +146,41 @@ rede/projeto/2-canal.sh lista-espera
 rede/projeto/3-peers.sh lista-espera
 rede/projeto/4-chaincode.sh lista-espera
 
-# 2. API ligada à rede (o segundo arquivo troca só o que muda)
+# Só o User1 e o certificado de TLS do peer de cada organização, num arquivo
+rede/projeto/exportar-certificados.sh lista-espera
+```
+
+**2. Na máquina da aplicação:** copiar o arquivo `~/projetos/lista-espera/aplicacao-lista-espera.tar.gz` da máquina da rede (por exemplo, com `scp`) e abrir:
+
+```bash
+mkdir -p ~/projetos/lista-espera
+tar -xzf aplicacao-lista-espera.tar.gz -C ~/projetos/lista-espera
+rm aplicacao-lista-espera.tar.gz
+```
+
+**3. Na máquina da aplicação, na raiz do repositório:** o arquivo `.env` com o IP da máquina da rede e os tokens das CETs.
+
+```bash
+cp .env.exemplo .env
+nano .env        # IP_REDE e os dois tokens (gerados com: openssl rand -hex 32)
+```
+
+**4. API ligada à rede e simulador** (o segundo arquivo do Compose troca só o que muda):
+
+```bash
 docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d --build api
 
-# 3. Conferir: o modo deve ser FABRIC_REAL
+# Conferir: o modo deve ser FABRIC_REAL
 curl http://localhost:3000/health
 
-# 4. Enviar os 100 eventos do simulador para a rede (cada evento espera o bloco, cerca de 2 s)
+# Enviar os 100 eventos do simulador para a rede (cada evento espera o bloco, cerca de 2 s)
 docker compose build simulador
 docker compose -f docker-compose.yml -f docker-compose.fabric.yml run --rm simulador
 ```
 
-
 O `docker-compose.fabric.yml`:
-- coloca a API na rede Docker do Fabric (`rede-cefet`), onde cada peer é encontrado pelo nome;
+- aponta os nomes `peer0.cetrj`, `peer0.cetsp` e `peer0.snt` para o `IP_REDE` do `.env` (`extra_hosts`). O certificado TLS de cada peer foi emitido para esse nome;
+- exige os tokens das CETs no `.env`: com a rede real, os tokens de desenvolvimento não valem;
 - monta a pasta `~/projetos/lista-espera/organizacoes` (certificados e chaves) **só para leitura**. Essa pasta fica fora do repositório e nunca vai para o Git;
 - sobe o `configtxlator` (imagem oficial `hyperledger/fabric-tools`), usado pelo botão "Ver na blockchain".
 
@@ -170,7 +192,7 @@ Quem assina cada operação:
 | `POST /eventos` com token da CET-SP | `User1` da CetSpMSP (CET-SP) | `peer0.cetsp`, endosso da CET-SP e do SNT |
 | Consultas do portal e `/fabric/...` | `User1` da SntMSP (SNT) | `peer0.snt` |
 
-Se a rede for derrubada e subida de novo, os certificados mudam: reinicie a API (`docker compose -f docker-compose.yml -f docker-compose.fabric.yml restart api`).
+Se a rede for derrubada e subida de novo, os certificados mudam: exporte e copie de novo (passos 1 e 2) e reinicie a API (`docker compose -f docker-compose.yml -f docker-compose.fabric.yml restart api`).
 
 ### Botão "Ver na blockchain"
 
@@ -180,7 +202,7 @@ Com a rede real, cada evento da linha do tempo do portal (e a situação atual d
 2. o `configtxlator`, ferramenta oficial do Fabric, converte os bytes em JSON;
 3. a API devolve esse JSON sem alterar nada.
 
-No JSON aparecem o `tx_id`, o canal, a data, quem assinou (`mspid`), os endossos dos peers, as chaves gravadas e o `validationCode` (0 = transação válida). Para conferir sem depender da API, baixe os bytes originais e converta com a ferramenta do Fabric (o programa `configtxlator` fica em `fabric-samples/bin`):
+No JSON aparecem o `tx_id`, o canal, a data, quem assinou (`mspid`), os endossos dos peers, as chaves gravadas e o `validationCode` (0 = transação válida). Para conferir sem depender da API, baixe os bytes originais e converta com a ferramenta do Fabric (na máquina da rede, o programa `configtxlator` fica em `~/fabric/bin`):
 
 ```bash
 curl -o tx.pb http://localhost:3000/fabric/transacoes/<txId>/bruto

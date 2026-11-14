@@ -3,18 +3,31 @@
 # Este arquivo é usado JUNTO com o docker-compose.yml e só muda o que for preciso:
 #   docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d --build api
 #
-# Antes, a rede precisa estar no ar com o chaincode instalado (ver rede/README.md).
+# Antes:
+#   - a rede precisa estar no ar com o chaincode instalado (ver rede/README.md);
+#   - os certificados do User1 de cada organização precisam estar nesta máquina, em
+#     ~/projetos/lista-espera/organizacoes (gerados na máquina da rede por
+#     rede/projeto/exportar-certificados.sh lista-espera);
+#   - o arquivo .env, na raiz do repositório, com o IP da máquina da rede e os tokens das
+#     CETs (modelo em .env.exemplo).
 #
-# Se a rede for derrubada e subida de novo, os certificados mudam: reinicie a API depois.
+# A API pode rodar na máquina da rede ou em outra: ela acha cada peer pelo nome
+# (peer0.cetrj, peer0.cetsp, peer0.snt), que aponta para o IP_REDE, nas portas dos peers.
+#
+# Se a rede for derrubada e subida de novo, os certificados mudam: exporte de novo e
+# reinicie a API.
 
 services:
   api:
     environment:
       - USAR_FABRIC_TESTES=false
       - USAR_FABRIC_FALSO=false
-      # Pasta "organizacoes" do projeto na rede Fabric, montada dentro do contêiner (só leitura)
+      # Tokens das CETs: com a rede real, vêm do .env (os de desenvolvimento não valem)
+      - TOKEN_CET_RJ=${TOKEN_CET_RJ:?defina TOKEN_CET_RJ no .env (modelo em .env.exemplo)}
+      - TOKEN_CET_SP=${TOKEN_CET_SP:?defina TOKEN_CET_SP no .env (modelo em .env.exemplo)}
+      # Pasta "organizacoes" do projeto, montada dentro do contêiner (só leitura)
       - FABRIC_ORGANIZACOES_DIR=/fabric/organizations
-      # Dentro da rede Docker do Fabric (rede-cefet), cada peer é encontrado pelo próprio nome
+      # Peer de cada organização: o nome aponta para a máquina da rede (extra_hosts abaixo)
       - PEER_ENDPOINT_RJ=peer0.cetrj:7051
       - PEER_ENDPOINT_SP=peer0.cetsp:9051
       - PEER_ENDPOINT_SNT=peer0.snt:11051
@@ -25,15 +38,24 @@ services:
       - DOMINIO_SP=cetsp
       - DOMINIO_SNT=snt
       - CONFIGTXLATOR_URL=http://configtxlator:7059
+    # Nomes dos peers -> IP da máquina da rede Fabric (como um /etc/hosts do contêiner).
+    # O certificado TLS de cada peer foi emitido para esse nome.
+    extra_hosts:
+      - "peer0.cetrj:${IP_REDE:?defina IP_REDE no .env (IP da máquina da rede Fabric)}"
+      - "peer0.cetsp:${IP_REDE:?defina IP_REDE no .env (IP da máquina da rede Fabric)}"
+      - "peer0.snt:${IP_REDE:?defina IP_REDE no .env (IP da máquina da rede Fabric)}"
     volumes:
-      # Certificados e chaves das organizações. Ficam fora do repositório e nunca vão para o Git.
-      # Por padrão é ~/projetos/lista-espera/organizacoes (gerada por rede/projeto/1-organizacoes.sh).
+      # Certificados e chaves do User1 de cada organização. Ficam fora do repositório e
+      # nunca vão para o Git.
       - ${FABRIC_ORGANIZACOES_DIR:-~/projetos/lista-espera/organizacoes}:/fabric/organizations:ro
-    networks:
-      - snt-network
-      - rede-cefet
     depends_on:
       - configtxlator
+
+  # O simulador usa os mesmos tokens da API
+  simulador:
+    environment:
+      - TOKEN_CET_RJ=${TOKEN_CET_RJ:?defina TOKEN_CET_RJ no .env (modelo em .env.exemplo)}
+      - TOKEN_CET_SP=${TOKEN_CET_SP:?defina TOKEN_CET_SP no .env (modelo em .env.exemplo)}
 
   # Ferramenta oficial do Fabric que transforma os bytes de um bloco em JSON.
   # Usada pelo botão "Ver na blockchain" do portal (rotas /fabric da API).
@@ -44,9 +66,3 @@ services:
     command: configtxlator start --hostname 0.0.0.0 --port 7059
     networks:
       - snt-network
-
-networks:
-  # Rede Docker criada pelos scripts em rede/cefet/. Já existe, não é criada aqui.
-  rede-cefet:
-    name: rede-cefet
-    external: true

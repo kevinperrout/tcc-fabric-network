@@ -41,6 +41,7 @@ rede/
 │   ├── 2-canal.sh               configuração do canal, bloco 0 e canal ativado no orderer do CEFET
 │   ├── 3-peers.sh               CouchDB e peers no ar, e cada peer no canal
 │   ├── 4-chaincode.sh           compila, empacota, instala, aprova e confirma o chaincode
+│   ├── exportar-certificados.sh junta num arquivo o que uma aplicação precisa (User1 e TLS de cada organização)
 │   ├── identidade.sh            prepara o terminal para usar o comando peer como uma identidade do projeto
 │   └── remover.sh               tira o projeto da rede e apaga os certificados dele
 ├── listagem-projetos/           um arquivo .conf por projeto
@@ -236,6 +237,11 @@ POLITICA_ENDOSSO="AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))"
 - **Precisa de:** o script 3 do projeto.
 - **Produz:** `~/projetos/<projeto>/chaincode/<chaincode>.tar.gz` e o chaincode valendo no canal. O contêiner do chaincode (`dev-peer0...`) é criado pelo próprio peer.
 
+**`projeto/exportar-certificados.sh <projeto>`**
+- **Faz:** junta num arquivo só o que uma aplicação precisa para falar com os peers do projeto: de cada organização, o certificado e a chave do `User1` e o certificado da CA de TLS do peer. Não leva administradores nem CAs. Mostra também os endereços dos peers e os MSP.
+- **Precisa de:** o script 1 do projeto.
+- **Produz:** `~/projetos/<projeto>/aplicacao-<projeto>.tar.gz`, só legível pelo dono. Ver [Ligar uma aplicação a um projeto](#ligar-uma-aplicação-a-um-projeto).
+
 **`projeto/identidade.sh <projeto> <org> [Admin|User1]`**
 - **Faz:** mostra os `export` que fazem o comando `peer` agir como uma identidade do projeto. O `eval` aplica no terminal atual. Sem o terceiro argumento, usa o `Admin`.
 - **Exemplo:**
@@ -411,17 +417,36 @@ Para guardar os dados do seu projeto, com as suas regras:
 
 ## Ligar uma aplicação a um projeto
 
-A aplicação (por exemplo, uma API com o Fabric Gateway) precisa de quatro coisas da organização com que vai falar. Os arquivos ficam em `~/projetos/<projeto>/organizacoes/<org>/`:
+A aplicação (por exemplo, uma API com o Fabric Gateway) pode rodar na máquina da rede ou em outra. Ela precisa de quatro coisas de cada organização com que vai falar:
 
-| O quê | Onde |
+| O quê | Onde fica, dentro de `organizacoes/<org>/` |
 |---|---|
 | Certificado do usuário | `usuarios/User1@<org>/msp/signcerts/cert.pem` |
 | Chave privada do usuário | `usuarios/User1@<org>/msp/keystore/` (um arquivo `..._sk`) |
 | Certificado da CA para o TLS do peer | `peers/peer0.<org>/tls/ca.crt` |
 | Endereço do peer e MSP | `peer0.<org>:<porta do peer>` e o MSP da organização, como estão no `.conf` |
 
-- **O nome do peer** precisa apontar para o IP da máquina da rede no `/etc/hosts` da máquina da aplicação.
-- **Só o necessário:** copie só esses arquivos, e não a pasta inteira. A chave privada não vai para o Git.
+**1. Na máquina da rede:** juntar os três primeiros num arquivo.
+
+```bash
+rede/projeto/exportar-certificados.sh lista-espera
+```
+
+O script grava `~/projetos/lista-espera/aplicacao-lista-espera.tar.gz` e mostra os endereços dos peers e os MSP.
+
+**2. Na máquina da aplicação:** copiar o arquivo (por exemplo, com `scp`) e abrir na mesma pasta que ele teria na máquina da rede:
+
+```bash
+mkdir -p ~/projetos/lista-espera
+tar -xzf aplicacao-lista-espera.tar.gz -C ~/projetos/lista-espera
+rm aplicacao-lista-espera.tar.gz
+```
+
+**3. Os nomes dos peers** (`peer0.cetrj`...) precisam apontar para o IP da máquina da rede, porque o certificado TLS de cada peer foi emitido para esse nome. Numa aplicação em Docker Compose, com `extra_hosts`; fora do Docker, no `/etc/hosts`. A aplicação só precisa alcançar as portas dos peers. O orderer e as CAs não são acessados por ela.
+
+- **Só o necessário:** com o `User1`, a aplicação grava e consulta pelo chaincode, mas não muda o canal nem o chaincode. Se a máquina da aplicação for invadida, as chaves de administrador continuam só na máquina da rede.
+- **As chaves privadas não vão para o Git.** Apague o arquivo `.tar.gz` depois de aberto.
+- **Rede recriada:** os certificados mudam; exporte e copie de novo, e reinicie a aplicação.
 
 ## Remover
 
