@@ -87,15 +87,33 @@ carregar_cefet() {
 }
 
 # Configuração de um projeto. Aceita o nome (lista-espera) ou o caminho do .conf.
+# Depois de chamar, CONF tem o caminho do .conf e P a pasta de trabalho do projeto.
 carregar_projeto() {
   local conf=${1:-}
   [ -n "$conf" ] || falhar "informe o projeto. Exemplo: $0 lista-espera"
   [ -f "$conf" ] || conf="$REDE_DIR/listagem-projetos/$conf.conf"
   [ -f "$conf" ] || falhar "configuração do projeto não encontrada: $1 (procurei $conf)"
+  CONF=$(cd "$(dirname "$conf")" && pwd)/$(basename "$conf")
   # shellcheck source=/dev/null
-  source "$conf"
+  source "$CONF"
   P="$PASTA_PROJETOS/$PROJETO"
   ok "projeto $PROJETO (canal $CANAL), pasta $P"
+}
+
+# Procura uma organização na lista ORGANIZACOES do projeto e lê a linha dela (como o ler_org).
+# Depois de chamar, LINHA_ORG tem a linha inteira.
+# Uso: achar_org nome
+achar_org() {
+  local nome=$1 linha
+  [ -n "$nome" ] || falhar "informe a organização. Exemplo: $0 $PROJETO ${ORGANIZACOES[0]%%|*}"
+  for linha in "${ORGANIZACOES[@]}"; do
+    ler_org "$linha"
+    if [ "$ORG" = "$nome" ]; then
+      LINHA_ORG=$linha
+      return
+    fi
+  done
+  falhar "a organização '$nome' não está em ORGANIZACOES no arquivo $CONF"
 }
 
 # Lê uma linha da lista ORGANIZACOES (campos separados por "|").
@@ -161,6 +179,136 @@ apagar_pasta() {
     sudo rm -rf "$pasta"
   fi
   ok "pasta apagada: $pasta"
+}
+
+# -----------------------------------------------------------------------------
+# Docker Compose do projeto
+# -----------------------------------------------------------------------------
+
+# Grava o arquivo do Docker Compose do projeto: CA, banco (se houver) e peer de cada
+# organização da lista ORGANIZACOES. Usado pelo 1-organizacoes.sh e pelo
+# remover-organizacao.sh (que grava o arquivo de novo, sem a organização que saiu).
+# Uso: gravar_compose_projeto arquivo
+gravar_compose_projeto() {
+  local destino=$1 linha
+  local ORG MSP CA_PORTA CA_OPS PEER_PORTA PEER_OPS COUCH_PORTA ESTADO CIDADE NOME_ORG
+  mkdir -p "$(dirname "$destino")"
+  {
+    cat <<FIM
+# Projeto $PROJETO: os contêineres das organizações do projeto.
+# Eles entram na rede Docker do CEFET, onde está o orderer.
+name: $PROJETO
+
+networks:
+  rede-cefet:
+    name: rede-cefet
+    external: true
+
+volumes:
+FIM
+    for linha in "${ORGANIZACOES[@]}"; do
+      ler_org "$linha"
+      echo "  peer0.$ORG:"
+    done
+    echo
+    echo "services:"
+    for linha in "${ORGANIZACOES[@]}"; do
+      ler_org "$linha"
+      cat <<FIM
+  ca.$ORG:
+    image: hyperledger/fabric-ca:$CA_VERSAO
+    container_name: ca.$ORG
+    hostname: ca.$ORG
+    command: fabric-ca-server start
+    environment:
+      - FABRIC_CA_HOME=/etc/hyperledger/fabric-ca-server
+    volumes:
+      - ../organizacoes/$ORG/ca:/etc/hyperledger/fabric-ca-server
+    ports:
+      - "$CA_PORTA:$CA_PORTA"
+      - "$CA_OPS:$CA_OPS"
+    networks:
+      - rede-cefet
+    restart: unless-stopped
+
+FIM
+      if [ -n "$COUCH_PORTA" ]; then
+        cat <<FIM
+  # Banco de estado do peer0.$ORG. Porta aberta só dentro da máquina (127.0.0.1).
+  couchdb.$ORG:
+    image: couchdb:$COUCHDB_VERSAO
+    container_name: couchdb.$ORG
+    hostname: couchdb.$ORG
+    environment:
+      - COUCHDB_USER=$COUCHDB_USUARIO
+      - COUCHDB_PASSWORD=$COUCHDB_SENHA
+    ports:
+      - "127.0.0.1:$COUCH_PORTA:5984"
+    networks:
+      - rede-cefet
+    restart: unless-stopped
+
+FIM
+      fi
+      cat <<FIM
+  peer0.$ORG:
+    image: hyperledger/fabric-peer:$FABRIC_VERSAO
+    container_name: peer0.$ORG
+    hostname: peer0.$ORG
+    command: peer node start
+    environment:
+      - FABRIC_LOGGING_SPEC=INFO
+      - CORE_PEER_ID=peer0.$ORG
+      - CORE_PEER_ADDRESS=peer0.$ORG:$PEER_PORTA
+      - CORE_PEER_LISTENADDRESS=0.0.0.0:$PEER_PORTA
+      - CORE_PEER_CHAINCODEADDRESS=peer0.$ORG:$((PEER_PORTA + 1))
+      - CORE_PEER_CHAINCODELISTENADDRESS=0.0.0.0:$((PEER_PORTA + 1))
+      - CORE_PEER_GOSSIP_BOOTSTRAP=peer0.$ORG:$PEER_PORTA
+      - CORE_PEER_GOSSIP_EXTERNALENDPOINT=peer0.$ORG:$PEER_PORTA
+      - CORE_PEER_LOCALMSPID=$MSP
+      - CORE_PEER_MSPCONFIGPATH=/etc/hyperledger/fabric/msp
+      - CORE_PEER_TLS_ENABLED=true
+      - CORE_PEER_TLS_CERT_FILE=/etc/hyperledger/fabric/tls/server.crt
+      - CORE_PEER_TLS_KEY_FILE=/etc/hyperledger/fabric/tls/server.key
+      - CORE_PEER_TLS_ROOTCERT_FILE=/etc/hyperledger/fabric/tls/ca.crt
+      - CORE_OPERATIONS_LISTENADDRESS=0.0.0.0:$PEER_OPS
+      - CORE_METRICS_PROVIDER=prometheus
+FIM
+      if [ -n "$COUCH_PORTA" ]; then
+        cat <<FIM
+      - CORE_LEDGER_STATE_STATEDATABASE=CouchDB
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_COUCHDBADDRESS=couchdb.$ORG:5984
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_USERNAME=$COUCHDB_USUARIO
+      - CORE_LEDGER_STATE_COUCHDBCONFIG_PASSWORD=$COUCHDB_SENHA
+FIM
+      fi
+      cat <<FIM
+      - CORE_VM_ENDPOINT=unix:///host/var/run/docker.sock
+      - CORE_VM_DOCKER_HOSTCONFIG_NETWORKMODE=rede-cefet
+      - CORE_CHAINCODE_EXECUTETIMEOUT=300s
+    volumes:
+      - ../organizacoes/$ORG/peers/peer0.$ORG/msp:/etc/hyperledger/fabric/msp:ro
+      - ../organizacoes/$ORG/peers/peer0.$ORG/tls:/etc/hyperledger/fabric/tls:ro
+      - peer0.$ORG:/var/hyperledger/production
+      - /var/run/docker.sock:/host/var/run/docker.sock
+    ports:
+      - "$PEER_PORTA:$PEER_PORTA"
+      - "$PEER_OPS:$PEER_OPS"
+FIM
+      if [ -n "$COUCH_PORTA" ]; then
+        cat <<FIM
+    depends_on:
+      - couchdb.$ORG
+FIM
+      fi
+      cat <<FIM
+    networks:
+      - rede-cefet
+    restart: unless-stopped
+
+FIM
+    done
+  } > "$destino"
 }
 
 # -----------------------------------------------------------------------------
@@ -341,6 +489,21 @@ usar_identidade() {
   export CORE_PEER_TLS_ROOTCERT_FILE=$P/organizacoes/$org/peers/peer0.$org/tls/ca.crt
 }
 
+# Espera o peer aceitar conexões na porta dele, com a identidade do usar_identidade.
+# O /healthz responde antes disso: com CouchDB, o peer só abre a porta depois de
+# conseguir falar com o banco, e um CouchDB que acabou de ligar demora alguns segundos.
+# Uso: esperar_peer nome
+esperar_peer() {
+  local nome=$1 i
+  for i in $(seq 1 60); do
+    if peer channel list > /dev/null 2>&1; then
+      return
+    fi
+    sleep 2
+  done
+  falhar "o $nome não aceitou conexão em $CORE_PEER_ADDRESS. Veja o log: docker logs $nome"
+}
+
 # O peer 2.5.16 monta a imagem do chaincode sem apagar os contêineres intermediários
 # da montagem (dois por imagem, dos passos LABEL e ENV do Dockerfile). Eles ficam
 # parados, com status "Created", e com nomes aleatórios. Esta função apaga esses restos.
@@ -358,4 +521,141 @@ limpar_sobras_montagem() {
 osnadmin_cefet() {
   rodar osnadmin "$@" -o "orderer.cefet:$ORDERER_PORTA_ADMIN" --ca-file "$ADMIN_CEFET/tls/ca.crt" \
     --client-cert "$ADMIN_CEFET/tls/client.crt" --client-key "$ADMIN_CEFET/tls/client.key"
+}
+
+# Age como o administrador do CEFET no comando peer, só para buscar blocos no orderer.
+# O CEFET é a organização do orderer e por isso pode ler os blocos de todos os canais
+# (o orderer já guarda todos eles); ele não participa das decisões dos canais.
+usar_admin_cefet() {
+  export CORE_PEER_TLS_ENABLED=true
+  export CORE_PEER_LOCALMSPID=CefetMSP
+  export CORE_PEER_MSPCONFIGPATH=$ADMIN_CEFET/msp
+  unset CORE_PEER_ADDRESS CORE_PEER_TLS_ROOTCERT_FILE
+}
+
+# Busca um bloco do canal do projeto no orderer.
+# Uso: buscar_bloco config|oldest|newest arquivo
+#   config = bloco com a configuração atual; oldest = bloco 0
+buscar_bloco() {
+  local qual=$1 destino=$2
+  usar_admin_cefet
+  rm -f "$destino"
+  rodar peer channel fetch "$qual" "$destino" -c "$CANAL" -o "orderer.cefet:$ORDERER_PORTA" \
+    --tls --cafile "$ORDERER_CA" 2>&1 | grep -E "Error" || true
+  [ -s "$destino" ] || falhar "não foi possível buscar o bloco ($qual) do canal $CANAL no orderer"
+}
+
+# Grava em JSON a configuração atual do canal do projeto (organizações, regras, orderer).
+# Com o segundo arquivo, grava também o bloco inteiro em JSON (com as assinaturas da última mudança).
+# Uso: buscar_config_canal config.json [bloco.json]
+buscar_config_canal() {
+  local destino=$1 bloco_json=${2:-} bloco
+  bloco=$(mktemp)
+  buscar_bloco config "$bloco"
+  configtxlator proto_decode --input "$bloco" --type common.Block --output "$bloco.json"
+  jq '.data.data[0].payload.data.config' "$bloco.json" > "$destino"
+  [ -z "$bloco_json" ] || cp "$bloco.json" "$bloco_json"
+  rm -f "$bloco" "$bloco.json"
+}
+
+# Mostra o número de um bloco de configuração (JSON) e os MSPs dos administradores
+# que assinaram a mudança gravada nele.
+# Uso: assinaturas_do_bloco bloco.json
+assinaturas_do_bloco() {
+  jq -r '"bloco \(.header.number), assinado pelos administradores de: "
+    + ([.data.data[0].payload.data.last_update.payload.data.signatures[].signature_header.creator.mspid] | join(" "))' "$1"
+}
+
+# Mostra os MSPs das organizações do projeto que estão na configuração do canal.
+# Uso: orgs_no_canal config.json
+orgs_no_canal() {
+  jq -r '.channel_group.groups.Application.groups | keys[]' "$1"
+}
+
+# Pede ao orderer a mudança da configuração do canal, de config-antes.json para
+# config-depois.json (os dois na pasta informada).
+# A regra do canal (Admins = MAJORITY Admins) pede a assinatura dos administradores
+# da maioria das organizações que estão no canal agora: 2 de 2, 2 de 3, 3 de 4...
+# Assinam as organizações do .conf que estão no canal, na ordem do .conf; a organização
+# informada em "por_ultimo" (a que vai sair) só assina se faltar assinatura.
+# Os arquivos da mudança ficam na pasta, como registro (mudanca.json mostra o que mudou).
+# Uso: atualizar_canal pasta [msp_por_ultimo]
+atualizar_canal() {
+  local D=$1 ultimo=${2:-} membros total precisa linha i quem
+  # locais: o ler_org abaixo não muda a organização de quem chamou
+  local ORG MSP CA_PORTA CA_OPS PEER_PORTA PEER_OPS COUCH_PORTA ESTADO CIDADE NOME_ORG
+  local assinantes=() fim=()
+  membros=$(orgs_no_canal "$D/config-antes.json")
+  total=$(echo "$membros" | grep -c . || true)
+  precisa=$(( total / 2 + 1 ))
+  for linha in "${ORGANIZACOES[@]}"; do
+    ler_org "$linha"
+    echo "$membros" | contem -x "$MSP" || continue
+    if [ "$MSP" = "$ultimo" ]; then
+      fim=("$linha")
+    else
+      assinantes+=("$linha")
+    fi
+  done
+  assinantes+=(${fim[@]+"${fim[@]}"})
+  [ ${#assinantes[@]} -ge $precisa ] \
+    || falhar "a mudança precisa de $precisa assinaturas, mas só ${#assinantes[@]} organizações do canal estão no $CONF"
+
+  configtxlator proto_encode --input "$D/config-antes.json" --type common.Config --output "$D/config-antes.pb"
+  configtxlator proto_encode --input "$D/config-depois.json" --type common.Config --output "$D/config-depois.pb"
+  rodar configtxlator compute_update --channel_id "$CANAL" \
+    --original "$D/config-antes.pb" --updated "$D/config-depois.pb" --output "$D/mudanca.pb"
+  configtxlator proto_decode --input "$D/mudanca.pb" --type common.ConfigUpdate --output "$D/mudanca.json"
+  # Envelope de atualização de configuração (tipo 2 = CONFIG_UPDATE)
+  jq -n --arg canal "$CANAL" --slurpfile m "$D/mudanca.json" \
+    '{payload: {header: {channel_header: {channel_id: $canal, type: 2}}, data: {config_update: $m[0]}}}' \
+    > "$D/envelope.json"
+  configtxlator proto_encode --input "$D/envelope.json" --type common.Envelope --output "$D/envelope.pb"
+  rm -f "$D/config-antes.pb" "$D/config-depois.pb" "$D/mudanca.pb" "$D/envelope.json"
+  ok "pedido de mudança em $D/envelope.pb"
+  echo "      o canal tem $total organizações; a regra pede $precisa assinaturas de administradores"
+
+  for i in $(seq 0 $((precisa - 1))); do
+    ler_org "${assinantes[$i]}"
+    usar_identidade "$ORG" "$MSP" "$PEER_PORTA"
+    if [ "$i" -lt $((precisa - 1)) ]; then
+      rodar peer channel signconfigtx -f "$D/envelope.pb" 2>&1 | grep -E "Error" || true
+      ok "assinado pelo administrador da $MSP"
+    else
+      # O último administrador assina e envia ao orderer no mesmo comando
+      quem=$MSP
+      rodar peer channel update -f "$D/envelope.pb" -c "$CANAL" -o "orderer.cefet:$ORDERER_PORTA" \
+        --tls --cafile "$ORDERER_CA" 2>&1 | grep -E "Successfully|Error" || true
+      ok "assinado pelo administrador da $quem e enviado ao orderer"
+    fi
+  done
+}
+
+# Escreve o trecho de uma organização do projeto no configtx.yaml (usa ORG, MSP e
+# PEER_PORTA, lidos pelo ler_org). As regras são as mesmas para as organizações que
+# criam o canal e para as que entram depois (adicionar-organizacao.sh).
+configtx_org() {
+  cat <<FIM
+  - &$MSP
+    Name: $MSP
+    ID: $MSP
+    MSPDir: $P/organizacoes/$ORG/msp
+    Policies:
+      Readers:
+        Type: Signature
+        Rule: "OR('$MSP.admin', '$MSP.peer', '$MSP.client')"
+      Writers:
+        Type: Signature
+        Rule: "OR('$MSP.admin', '$MSP.client')"
+      Admins:
+        Type: Signature
+        Rule: "OR('$MSP.admin')"
+      Endorsement:
+        Type: Signature
+        Rule: "OR('$MSP.peer')"
+    AnchorPeers:
+      - Host: peer0.$ORG
+        Port: $PEER_PORTA
+
+FIM
 }

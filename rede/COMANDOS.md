@@ -24,6 +24,7 @@ Os scripts repetem muitas operações. Elas ficam em funções, no `funcoes.sh`:
 |---|---|---|
 | `carregar_cefet` | Lê o `cefet.conf` e o `segredos.env`; põe os programas do Fabric no caminho | `export PATH=~/fabric/bin:$PATH` e `export FABRIC_CFG_PATH=~/fabric/config` |
 | `carregar_projeto` | Lê o arquivo do projeto em `listagem-projetos/` | `source rede/listagem-projetos/lista-espera.conf` |
+| `achar_org` | Acha a linha de uma organização em `ORGANIZACOES` | (só leitura da lista) |
 | `garantir_nomes` | Acrescenta ao `/etc/hosts` os nomes que ainda não estão lá | `getent hosts <nome>` e `sudo tee -a /etc/hosts` |
 | `esperar_saude` | Espera um serviço responder, até 2 minutos | `curl -s http://localhost:<porta>/healthz` até aparecer `{"status":"OK"}` |
 | `configurar_ca` | Grava a configuração de uma CA | arquivo `fabric-ca-server-config.yaml` |
@@ -31,7 +32,14 @@ Os scripts repetem muitas operações. Elas ficam em funções, no `funcoes.sh`:
 | `cadastrar` | Cadastra uma identidade na CA | `fabric-ca-client register` |
 | `matricular` | Pede os certificados de uma identidade | `fabric-ca-client enroll` |
 | `usar_identidade` | Faz o comando `peer` agir como o `Admin` ou o `User1` de uma organização | variáveis `CORE_PEER_*` |
+| `esperar_peer` | Espera o peer aceitar conexões na porta dele, até 2 minutos | `peer channel list` até responder |
 | `osnadmin_cefet` | Fala com a porta de administração do orderer, como `Admin@cefet` | `osnadmin ... --client-cert ... --client-key ...` |
+| `gravar_compose_projeto` | Grava o Docker Compose do projeto, com as organizações do `.conf` | arquivo `compose/<projeto>.yaml` |
+| `configtx_org` | Escreve o trecho de uma organização no `configtx.yaml` (MSP, políticas e peer âncora) | (texto do `configtx.yaml`) |
+| `usar_admin_cefet` | Faz o comando `peer` agir como o `Admin@cefet`, só para buscar blocos no orderer | variáveis `CORE_PEER_*` |
+| `buscar_bloco` | Busca no orderer um bloco do canal (o 0 ou o da configuração atual) | `peer channel fetch oldest` ou `peer channel fetch config` |
+| `buscar_config_canal` | Grava em JSON a configuração atual do canal | `peer channel fetch config`, `configtxlator proto_decode` e `jq` |
+| `atualizar_canal` | Monta o pedido de mudança da configuração do canal, colhe as assinaturas e envia ao orderer | `configtxlator compute_update`, `peer channel signconfigtx` e `peer channel update` |
 
 ## `cefet/1-preparar-maquina.sh`
 
@@ -279,7 +287,7 @@ echo "192.168.56.10 ca.cetrj peer0.cetrj ca.cetsp peer0.cetsp ca.snt peer0.snt" 
 
 **Passo 2/5: configuração da CA de cada organização.** Igual à do CEFET, com os valores da linha da organização no `.conf`. Para a CET-RJ: `$P/organizacoes/cetrj/ca/fabric-ca-server-config.yaml`, porta 7054, operações 17054, `ca-cetrj`, `O: CET-RJ`.
 
-**Passo 3/5: Docker Compose do projeto.** Grava `$P/compose/lista-espera.yaml`, com:
+**Passo 3/5: Docker Compose do projeto.** Grava `$P/compose/lista-espera.yaml` (função `gravar_compose_projeto`), com:
 
 - **`name: lista-espera`:** os volumes ficam `lista-espera_peer0.cetrj` e assim por diante.
 - **Rede `rede-cefet` como externa:** o projeto entra na rede Docker do CEFET, onde está o orderer. Não cria uma rede própria.
@@ -361,13 +369,28 @@ openssl verify -CAfile $O/ca/ca-cert.pem \
 ```bash
 curl -s http://localhost:9443/healthz           # orderer do CEFET no ar
 ls $P/organizacoes/*/msp/config.yaml            # MSP de cada organização pronto
+osnadmin channel list --channelID lista-espera $OSNADMIN    # o canal já existe? ($OSNADMIN no passo 4/4)
 ```
+
+**Canal que já existe** (`Status: 200` no último comando): os passos 2 e 3 não gravam nada, porque um bloco 0 gerado de novo seria diferente do que está no orderer. Se o arquivo do bloco 0 faltar, o script busca no orderer, como o `Admin@cefet`:
+
+```bash
+export CORE_PEER_TLS_ENABLED=true
+export CORE_PEER_LOCALMSPID=CefetMSP
+export CORE_PEER_MSPCONFIGPATH=$O/usuarios/Admin@cefet/msp
+
+peer channel fetch oldest $P/canal/lista-espera.block -c lista-espera \
+  -o orderer.cefet:7050 --tls --cafile $O/orderers/orderer.cefet/tls/ca.crt
+```
+
+- **`oldest`:** o bloco mais antigo do canal, o 0. É igual, byte a byte, ao que o `configtxgen` gerou quando o canal foi criado.
+- **O `Admin@cefet` pode ler:** o CEFET é a organização do orderer, que guarda os blocos de todos os canais.
 
 **Passo 2/4: `configtx.yaml`.** Grava `$P/configtx/configtx.yaml`. É dele que sai a configuração do canal. Partes:
 
 - **`Organizations`:**
   - **`CefetMSP`:** MSP em `$O/msp`, endereço do orderer `orderer.cefet:7050`;
-  - **cada organização do projeto:** MSP em `$P/organizacoes/<org>/msp`, o peer âncora (`peer0.<org>` e a porta) e quatro políticas:
+  - **cada organização do projeto** (função `configtx_org`): MSP em `$P/organizacoes/<org>/msp`, o peer âncora (`peer0.<org>` e a porta) e quatro políticas:
 
     | Política | Regra | Quem |
     |---|---|---|
@@ -441,6 +464,8 @@ peer channel list                                   # o canal ainda não aparece
 peer channel join -b $P/canal/lista-espera.block
 ```
 
+- **Antes do `join`,** o script repete o `peer channel list` a cada 2 segundos, por até 2 minutos, até o peer responder (função `esperar_peer`). O `/healthz` do passo 1 responde antes de o peer abrir a porta 7051: com CouchDB, o peer só abre a porta depois de conseguir falar com o banco, e um CouchDB que acabou de ligar demora alguns segundos.
+
 | Variável | Para quê |
 |---|---|
 | `CORE_PEER_LOCALMSPID` | Organização de quem assina |
@@ -459,7 +484,7 @@ O mesmo para o `Admin@cetsp` (`CetSpMSP`, `peer0.cetsp:9051`) e o `Admin@snt` (`
 peer channel getinfo -c lista-espera
 ```
 
-Os três peers têm que mostrar a mesma altura e o mesmo hash do último bloco.
+Os três peers têm que mostrar a mesma altura e o mesmo hash do último bloco. O script repete o `getinfo` a cada 2 segundos, por até 2 minutos, até as alturas ficarem iguais. Isso importa para um peer que entra num canal antigo (`adicionar-organizacao.sh`): ele recebe os blocos do orderer aos poucos. Se as alturas não ficarem iguais nesse tempo, o script avisa e pede para rodar de novo mais tarde.
 
 ## `projeto/4-chaincode.sh lista-espera`
 
@@ -522,7 +547,9 @@ peer lifecycle chaincode querycommitted --channelID lista-espera --name moviment
 ```
 
 - **Sem definição no canal:** a sequência nova é 1.
-- **Com definição:** a nova é a atual mais um, a não ser que todas as organizações já tenham aprovado este mesmo package ID (`peer lifecycle chaincode queryapproved`). Nesse caso não há nada a fazer.
+- **Com definição:** a nova é a atual mais um, a não ser que todas as organizações já tenham aprovado este mesmo package ID (`peer lifecycle chaincode queryapproved`) e a política de endosso do `.conf` seja a mesma da última definição confirmada. Nesse caso não há nada a fazer.
+- **A política da última definição** fica em `$P/chaincode/movimentacao.politica`, gravado no fim do script. É por ele que o script percebe que a `POLITICA_ENDOSSO` mudou.
+- **Organização nova no canal:** ela ainda não aprovou nada, então o `queryapproved` dela não tem o package ID, e todas aprovam de novo na sequência seguinte.
 
 Como o `Admin` de cada organização:
 
@@ -618,6 +645,136 @@ export CANAL=lista-espera
 ```
 
 Com `eval "$(...)"`, o terminal atual passa a usar esses valores.
+
+## `projeto/adicionar-organizacao.sh lista-espera cetmg`
+
+Exemplo: uma organização nova, a CET-MG, entrando no `lista-espera`. Antes deste script: a linha da CET-MG em `ORGANIZACOES`, no `lista-espera.conf`, e o `1-organizacoes.sh lista-espera`, que liga a `ca.cetmg` e emite os certificados da CET-MG (as outras organizações são puladas). Nos comandos abaixo, `D` é a pasta de registro desta mudança.
+
+**Passo 1/4: conferências.**
+
+```bash
+curl -s http://localhost:9443/healthz                          # orderer no ar
+osnadmin channel list --channelID lista-espera $OSNADMIN       # Status: 200, o canal está ativo
+ls $P/organizacoes/cetmg/msp/config.yaml                       # MSP da CET-MG pronto
+```
+
+**Passo 2/4: configuração atual do canal.** Como o `Admin@cefet` (as mesmas variáveis do "canal que já existe" do `2-canal.sh`):
+
+```bash
+D=$P/canal/mudancas/2026-11-20_143000_entrada_cetmg
+
+peer channel fetch config bloco.pb -c lista-espera \
+  -o orderer.cefet:7050 --tls --cafile $O/orderers/orderer.cefet/tls/ca.crt
+configtxlator proto_decode --input bloco.pb --type common.Block \
+  | jq '.data.data[0].payload.data.config' > $D/config-antes.json
+jq -r '.channel_group.groups.Application.groups | keys[]' $D/config-antes.json
+```
+
+- **`fetch config`:** pede ao orderer o último bloco de configuração do canal.
+- **`proto_decode`:** os blocos são binários (protobuf); o `configtxlator` traduz para JSON. O `jq` separa a configuração.
+- **O último `jq`:** lista as organizações do canal (`CetRjMSP`, `CetSpMSP` e `SntMSP`). Se a `CetMgMSP` já estiver nela, o script para aqui: não há o que mudar.
+
+**Passo 3/4: configuração nova, com a `CetMgMSP`.**
+
+```bash
+# $D/configtx/configtx.yaml só com a CET-MG, escrito pela função configtx_org
+configtxgen -configPath $D/configtx -printOrg CetMgMSP > $D/CetMgMSP.json
+
+jq --arg msp CetMgMSP --arg host peer0.cetmg --argjson porta 10051 --slurpfile org $D/CetMgMSP.json \
+  '.channel_group.groups.Application.groups[$msp] = ($org[0]
+     | .values.AnchorPeers = {mod_policy: "Admins", value: {anchor_peers: [{host: $host, port: $porta}]}, version: "0"})' \
+  $D/config-antes.json > $D/config-depois.json
+```
+
+- **`-printOrg`:** escreve em JSON a definição da organização: o MSP (certificado raiz e NodeOUs) e as quatro políticas, as mesmas das outras organizações.
+- **Peer âncora:** o `-printOrg` não escreve o peer âncora; o `jq` acrescenta, no mesmo formato das outras organizações.
+- **A configuração nova** é a atual com mais um grupo dentro de `Application`.
+
+**Passo 4/4: assinaturas e envio** (função `atualizar_canal`).
+
+```bash
+configtxlator proto_encode --input $D/config-antes.json --type common.Config --output antes.pb
+configtxlator proto_encode --input $D/config-depois.json --type common.Config --output depois.pb
+configtxlator compute_update --channel_id lista-espera --original antes.pb --updated depois.pb --output mudanca.pb
+configtxlator proto_decode --input mudanca.pb --type common.ConfigUpdate --output $D/mudanca.json
+
+jq -n --slurpfile m $D/mudanca.json \
+  '{payload: {header: {channel_header: {channel_id: "lista-espera", type: 2}}, data: {config_update: $m[0]}}}' \
+  > envelope.json
+configtxlator proto_encode --input envelope.json --type common.Envelope --output $D/envelope.pb
+```
+
+- **`compute_update`:** compara as duas configurações e escreve só a diferença: o `read_set` (as versões que o pedido espera encontrar no canal) e o `write_set` (o que muda).
+- **Envelope com `type: 2`:** é o tipo `CONFIG_UPDATE`, o pedido de mudança de configuração.
+
+O canal tem 3 organizações, e a regra `MAJORITY Admins` pede 2 assinaturas. Como o `Admin@cetrj` (variáveis do `usar_identidade`, como no `3-peers.sh`):
+
+```bash
+peer channel signconfigtx -f $D/envelope.pb
+```
+
+Como o `Admin@cetsp`:
+
+```bash
+peer channel update -f $D/envelope.pb -c lista-espera \
+  -o orderer.cefet:7050 --tls --cafile $O/orderers/orderer.cefet/tls/ca.crt
+```
+
+- **`signconfigtx`:** acrescenta ao arquivo a assinatura do administrador.
+- **`update`:** acrescenta a assinatura de quem envia e entrega o pedido ao orderer. O orderer confere se as assinaturas cumprem a regra e grava um bloco só com a configuração nova.
+
+Depois, o script busca de novo a configuração (como no passo 2) até a `CetMgMSP` aparecer, e mostra quem assinou, lendo o bloco da mudança:
+
+```bash
+configtxlator proto_decode --input bloco.pb --type common.Block \
+  | jq -r '.data.data[0].payload.data.last_update.payload.data.signatures[].signature_header.creator.mspid'
+```
+
+**Depois deste script:**
+- **`3-peers.sh lista-espera`:** liga o `couchdb.cetmg` e o `peer0.cetmg`. O peer entra com o bloco 0 de sempre (`$P/canal/lista-espera.block`), que ainda não tem a CET-MG, e recebe do orderer os blocos seguintes, inclusive o da mudança.
+- **`4-chaincode.sh lista-espera`:** instala o pacote no `peer0.cetmg` e as quatro organizações aprovam a definição na sequência seguinte.
+
+## `projeto/remover-organizacao.sh lista-espera cetmg`
+
+Exemplo: a CET-MG, que entrou com o script anterior, sai do `lista-espera`.
+
+**Passo 1/5: conferências e confirmação.**
+- a CET-MG não pode ser a única organização do projeto;
+- a `POLITICA_ENDOSSO` não pode citar `'CetMgMSP.`;
+- orderer no ar e canal ativo, como no `adicionar-organizacao.sh`;
+- pede para digitar `cetmg`.
+
+**Passo 2/5: configuração do canal sem a `CetMgMSP`.** Busca a configuração, como no `adicionar-organizacao.sh`, tira a organização e faz a mudança com a função `atualizar_canal`:
+
+```bash
+jq 'del(.channel_group.groups.Application.groups.CetMgMSP)' $D/config-antes.json > $D/config-depois.json
+```
+
+- **Assinaturas:** com 4 organizações no canal, a regra pede 3. O `Admin@cetrj` e o `Admin@cetsp` assinam com `signconfigtx`, e o `Admin@snt` assina e envia com `update`.
+- **A organização que sai** fica por último na fila: só assinaria se faltasse assinatura (num canal de duas organizações, as duas assinam).
+
+**Passo 3/5: derrubar os contêineres da CET-MG.**
+
+```bash
+docker rm -f peer0.cetmg couchdb.cetmg ca.cetmg
+docker volume rm lista-espera_peer0.cetmg
+docker rm -f $(docker ps -aq --filter name=dev-peer0.cetmg-)
+docker rmi $(docker images --filter 'reference=dev-peer0.cetmg-*' --format '{{.Repository}}:{{.Tag}}')
+```
+
+- **`docker volume rm`:** o volume guarda a cópia do livro-razão do `peer0.cetmg`. O Compose põe o nome do projeto na frente do nome do volume.
+- **Os contêineres das outras organizações** não são tocados.
+
+**Passo 4/5: apagar a pasta da CET-MG.**
+
+```bash
+sudo rm -rf $P/organizacoes/cetmg
+```
+
+**Passo 5/5: tirar a linha do `.conf` e gravar o Compose de novo.**
+- o `.conf` antigo é copiado para a pasta de registro (`$D/lista-espera.conf.antes`);
+- a linha `"cetmg|CetMgMSP|..."` sai do `rede/listagem-projetos/lista-espera.conf` (com o `awk`);
+- o Compose do projeto é gravado de novo (função `gravar_compose_projeto`), sem a CET-MG. Assim, um `3-peers.sh` depois não liga os contêineres dela de novo.
 
 ## `projeto/remover.sh lista-espera`
 

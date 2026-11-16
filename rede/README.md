@@ -43,6 +43,8 @@ rede/
 │   ├── 4-chaincode.sh           compila, empacota, instala, aprova e confirma o chaincode
 │   ├── exportar-certificados.sh junta num arquivo o que uma aplicação precisa (User1 e TLS de cada organização)
 │   ├── identidade.sh            prepara o terminal para usar o comando peer como uma identidade do projeto
+│   ├── adicionar-organizacao.sh coloca uma organização nova num canal que já funciona
+│   ├── remover-organizacao.sh   tira uma organização do canal; o canal continua com as outras
 │   └── remover.sh               tira o projeto da rede e apaga os certificados dele
 ├── listagem-projetos/           um arquivo .conf por projeto
 │   ├── lista-espera.conf        o projeto deste trabalho
@@ -144,7 +146,7 @@ CHAINCODE_LINGUAGEM=typescript
 POLITICA_ENDOSSO="AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))"
 ```
 
-- **Quantas organizações:** uma por linha de `ORGANIZACOES`. Os scripts repetem os mesmos passos para cada linha: CA, identidades, CouchDB, peer, entrada no canal e instalação do chaincode. O canal já nasce com todas elas.
+- **Quantas organizações:** uma por linha de `ORGANIZACOES`. Os scripts repetem os mesmos passos para cada linha: CA, identidades, CouchDB, peer, entrada no canal e instalação do chaincode. O canal já nasce com todas elas. Para pôr ou tirar uma organização depois que o canal existe, ver [Adicionar ou remover uma organização](#adicionar-ou-remover-uma-organização).
 - **Os campos de cada linha,** separados por `|`:
 
   | Campo | Exemplo | Para quê |
@@ -212,6 +214,7 @@ POLITICA_ENDOSSO="AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))"
     - o orderer do CEFET como único nó do Raft;
   - gera o bloco 0 do canal com o `configtxgen`;
   - ativa o canal no orderer com o `osnadmin`, usando o certificado do `Admin@cefet`.
+- **Canal que já existe:** o script não grava o `configtx.yaml` nem gera o bloco 0 de novo. Um bloco 0 gerado de novo seria diferente do que está no orderer, e os peers não conseguiriam entrar no canal com ele. Se o arquivo do bloco 0 faltar, o script busca o bloco no orderer.
 - **Precisa de:** o script 1 do projeto e o orderer do CEFET no ar.
 - **Produz:** `~/projetos/<projeto>/configtx/configtx.yaml`, `~/projetos/<projeto>/canal/<canal>.block` e o canal ativo no orderer.
 
@@ -219,7 +222,8 @@ POLITICA_ENDOSSO="AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))"
 - **Faz:**
   - liga os CouchDB e os peers;
   - coloca cada peer no canal, com o administrador da própria organização;
-  - mostra a altura e o hash do canal em cada peer, que devem ser iguais.
+  - espera (até 2 minutos) os peers chegarem à mesma altura e mostra a altura e o hash do canal em cada um, que devem ser iguais.
+- **Peer novo num canal antigo:** os peers que já estão no canal não mudam; o peer novo entra com o bloco 0 e recebe do orderer todos os blocos, desde o primeiro.
 - **Precisa de:** o script 2 do projeto.
 - **Produz:** os contêineres `couchdb.<org>` e `peer0.<org>` e um volume por peer.
 
@@ -233,9 +237,14 @@ POLITICA_ENDOSSO="AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))"
 - **Versão e sequência:**
   - **versão:** o começo do hash do pacote;
   - **sequência:** a atual mais um.
-- **Depois de mudar o código:** rodar de novo atualiza o chaincode no canal (sequência seguinte). Se o código não mudou, nada é feito.
+- **Rodar de novo:** atualiza a definição no canal (sequência seguinte), com a aprovação de todas as organizações, quando:
+  - o código mudou (o pacote é outro);
+  - a `POLITICA_ENDOSSO` mudou no `.conf`;
+  - uma organização nova entrou no canal (ela ainda não aprovou a definição).
+
+  Se nada disso mudou, nada é feito.
 - **Precisa de:** o script 3 do projeto.
-- **Produz:** `~/projetos/<projeto>/chaincode/<chaincode>.tar.gz` e o chaincode valendo no canal. O contêiner do chaincode (`dev-peer0...`) é criado pelo próprio peer.
+- **Produz:** `~/projetos/<projeto>/chaincode/<chaincode>.tar.gz`, `~/projetos/<projeto>/chaincode/<chaincode>.politica` (a política da última definição confirmada) e o chaincode valendo no canal. O contêiner do chaincode (`dev-peer0...`) é criado pelo próprio peer.
 
 **`projeto/exportar-certificados.sh <projeto>`**
 - **Faz:** junta num arquivo só o que uma aplicação precisa para falar com os peers do projeto: de cada organização, o certificado e a chave do `User1` e o certificado da CA de TLS do peer. Não leva administradores nem CAs. Mostra também os endereços dos peers e os MSP.
@@ -251,6 +260,8 @@ POLITICA_ENDOSSO="AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))"
   ```
 
   Depois disso ficam prontas também as variáveis `$ORDERER_CA` (certificado para falar com o orderer), `$P` (pasta do projeto) e `$CANAL`.
+
+**`projeto/adicionar-organizacao.sh <projeto> <org>`** e **`projeto/remover-organizacao.sh <projeto> <org>`**: ver [Adicionar ou remover uma organização](#adicionar-ou-remover-uma-organização).
 
 **`projeto/remover.sh <projeto>`** e **`cefet/remover.sh`**: ver [Remover](#remover).
 
@@ -333,6 +344,110 @@ Esperado: `can't read the block: &{FORBIDDEN}`. O mesmo acontece com uma organiz
 
 4. **Chaincode:** escrever o seu, ou usar um exemplo pronto (ver [Chaincode](#chaincode)).
 5. **Rodar os scripts 1 a 4 de `rede/projeto/` com o nome do projeto.**
+
+## Adicionar ou remover uma organização
+
+O canal guarda na própria configuração a lista das organizações que fazem parte dele. Depois que o canal existe, uma organização entra ou sai por uma **mudança da configuração do canal**:
+
+1. o script busca no orderer a configuração atual do canal;
+2. monta a configuração nova (com ou sem a organização) e o pedido de mudança, que tem só a diferença entre as duas;
+3. os administradores da maioria das organizações que estão no canal assinam o pedido. É a regra `Admins` do canal (`MAJORITY Admins`, no `configtx.yaml`);
+4. o orderer confere as assinaturas e grava um bloco novo, só com a configuração nova. A partir desse bloco, todos os peers e o orderer usam a lista nova.
+
+| Organizações no canal | Assinaturas necessárias |
+|---|---|
+| 1 | 1 |
+| 2 | 2 |
+| 3 | 2 |
+| 4 | 3 |
+
+- **Quem assina:** as organizações do `.conf` que estão no canal, na ordem do arquivo, até completar a maioria. Os administradores de todas estão na mesma máquina, por isso o script assina por eles. Com organizações em máquinas diferentes, o arquivo do pedido passaria de uma para outra, e cada uma assinaria com o seu administrador (`peer channel signconfigtx`).
+- **Para buscar a configuração,** o script usa o administrador do CEFET. O CEFET é a organização do orderer e pode ler os blocos de todos os canais (o orderer guarda todos eles), mas não assina mudanças dos canais dos projetos.
+
+### Adicionar
+
+Exemplo: uma organização nova, a CET-MG, entra no canal do `lista-espera`, que já funciona com as outras três.
+
+1. **Acrescentar a linha da organização** em `ORGANIZACOES`, no `.conf` do projeto, com portas livres (não podem repetir as da tabela em [Criar um projeto novo](#criar-um-projeto-novo)). Para a CET-MG, estas não repetem nenhuma:
+
+   ```bash
+     "cetmg|CetMgMSP|10054|20054|10051|9449|10984|Minas Gerais|Belo Horizonte|CET-MG"
+   ```
+
+2. **Certificados da organização nova:**
+
+   ```bash
+   rede/projeto/1-organizacoes.sh lista-espera
+   ```
+
+   Liga a CA nova e emite os certificados do peer, do administrador e do usuário da CET-MG. As organizações que já existiam são puladas ("já existe", "já estava").
+3. **Entrada no canal:**
+
+   ```bash
+   rede/projeto/adicionar-organizacao.sh lista-espera cetmg
+   ```
+
+   O script escreve a definição da organização nova (MSP, regras e peer âncora), com as mesmas regras das outras, e faz a mudança da configuração do canal. No fim, mostra as organizações do canal e quem assinou.
+4. **Peer no canal:**
+
+   ```bash
+   rede/projeto/3-peers.sh lista-espera
+   ```
+
+   Liga o CouchDB e o peer da CET-MG. O peer entra no canal com o bloco 0 e recebe todos os blocos do orderer. Os peers que já estavam no canal não mudam.
+5. **Chaincode:**
+
+   ```bash
+   rede/projeto/4-chaincode.sh lista-espera
+   ```
+
+   Instala o pacote no peer novo. Como a CET-MG ainda não aprovou a definição do chaincode, todas as organizações aprovam de novo, na sequência seguinte.
+
+**Depois de entrar,** a organização nova lê o canal e consulta pelo chaincode. Para gravar, ainda depende de duas coisas:
+- **Política de endosso:** a do `.conf` não muda sozinha. No `lista-espera`, `AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))` não cita a CET-MG, então uma gravação continua precisando do SNT e da CET-RJ ou da CET-SP. Para a CET-MG endossar, troque a política no `.conf` e rode o script 4 de novo (ele percebe a mudança). Com a política vazia (maioria das organizações), a organização nova passa a contar na maioria sozinha.
+- **Regras do chaincode:** cada chaincode pode ter as suas. No `lista-espera`, o chaincode confere qual CET cada organização pode registrar (`CET_DE_CADA_ORGANIZACAO`, em `chaincode/movimentacao/src/regras.ts`); a CET-MG só registra movimentações se estiver nessa lista.
+
+**Aplicação:** para uma aplicação usar a organização nova, exporte os certificados de novo (ver [Ligar uma aplicação a um projeto](#ligar-uma-aplicação-a-um-projeto)).
+
+### Remover
+
+```bash
+rede/projeto/remover-organizacao.sh lista-espera cetmg
+```
+
+- **Antes:** se a `POLITICA_ENDOSSO` cita a organização, troque a política no `.conf` (sem ela) e rode o script 4. O script de remoção confere isso e para se a política ainda citar a organização.
+- **Pede confirmação:** digitar o nome da organização.
+- **Faz:**
+  - a mudança da configuração do canal, sem a organização. A organização que sai só assina se faltar assinatura (num canal de duas organizações, por exemplo, as duas assinam);
+  - derruba os contêineres da organização (CA, CouchDB e peer) e apaga o volume do peer e os contêineres e imagens do chaincode dela;
+  - apaga a pasta `~/projetos/<projeto>/organizacoes/<org>`, com os certificados;
+  - tira a linha da organização do `.conf` e grava de novo o Docker Compose do projeto.
+- **O canal continua:** as outras organizações seguem gravando e consultando. A política padrão (maioria) passa a contar só as organizações que ficaram.
+- **O que fica:** os blocos que a organização gravou continuam no livro-razão de todos os peers.
+- **O que muda para quem saiu:** os certificados da organização deixam de valer no canal. O orderer e os peers recusam os pedidos dela (`FORBIDDEN` e `access denied`).
+- **Depois:** o `.conf` mudou; confira com `git diff` e faça o commit. Os nomes da organização continuam no `/etc/hosts`, sem atrapalhar.
+
+### Registro das mudanças
+
+Cada entrada e cada saída deixa uma pasta em `~/projetos/<projeto>/canal/mudancas/`, com a data, a hora e o nome da organização:
+
+| Arquivo | O que é |
+|---|---|
+| `config-antes.json` | configuração do canal antes da mudança |
+| `config-depois.json` | configuração pedida |
+| `mudanca.json` | o pedido: só o que muda entre as duas |
+| `envelope.pb` | o pedido com as assinaturas colhidas antes do envio (a última vai junto no envio) |
+| `config-confirmada.json` | configuração lida no orderer depois da mudança |
+| `bloco-confirmado.json` | o bloco com a configuração nova, com todas as assinaturas |
+| `<MSP>.json` (entrada) | definição da organização nova, escrita pelo `configtxgen` |
+| `<projeto>.conf.antes` (saída) | o `.conf` antes de tirar a linha da organização |
+
+### Organização que sai e volta
+
+Uma organização removida pode voltar com o mesmo nome e o mesmo MSP, pelos mesmos passos de [Adicionar](#adicionar). Ela recebe uma CA e certificados novos.
+
+- **O peer novo dela demora mais para receber os blocos:** cada aprovação de chaincode que a organização fez antes de sair tem dados que só os peers dela guardavam (a coleção privada da própria organização). O peer novo procura esses dados nos outros peers e, como nenhum tem, espera 1 minuto antes de seguir sem eles (`pullRetryThreshold`, no `core.yaml` do peer). São alguns minutos a mais, um para cada aprovação antiga.
+- **Enquanto isso,** o `3-peers.sh` avisa que os peers ainda não estão na mesma altura. Espere e rode de novo; só rode o script 4 quando as alturas forem iguais.
 
 ## Chaincode
 
@@ -490,9 +605,10 @@ Tudo o que os scripts criam fica fora do repositório, porque inclui chaves priv
 ~/projetos/<projeto>/
 ├── compose/<projeto>.yaml        contêineres do projeto
 ├── organizacoes/<org>/           ca/, registrador/, msp/, peers/peer0.<org>/, usuarios/Admin@<org>/, usuarios/User1@<org>/
-├── configtx/configtx.yaml        configuração do canal
+├── configtx/configtx.yaml        configuração do canal, como ele foi criado
 ├── canal/<canal>.block           bloco 0 do canal
-└── chaincode/<chaincode>.tar.gz  pacote do chaincode
+├── canal/mudancas/               registro de cada organização que entrou ou saiu do canal
+└── chaincode/                    pacote do chaincode (.tar.gz) e política da última definição (.politica)
 ```
 
 Os blocos ficam nos volumes Docker: `rede-cefet_orderer.cefet` (orderer) e `<projeto>_peer0.<org>` (cada peer).
@@ -522,6 +638,7 @@ Os blocos ficam nos volumes Docker: `rede-cefet_orderer.cefet` (orderer) e `<pro
 - **Uma CA por organização** para identidade e TLS (perfil `tls`). A documentação do Fabric CA recomenda uma CA de TLS separada, mas aceita uma CA com os dois perfis, como faz a test-network.
 - **Um orderer só,** sem tolerância a falha (Raft com um nó).
 - **Um peer por organização.**
+- **As organizações de um projeto na mesma máquina,** com os administradores de todas. Por isso o `adicionar-organizacao.sh` e o `remover-organizacao.sh` assinam por todas. Com organizações em máquinas diferentes, o pedido de mudança do canal passaria de uma máquina para outra.
 - **Banco SQLite nas CAs** e senhas num arquivo.
 
 ## Fontes
@@ -537,10 +654,13 @@ Os blocos ficam nos volumes Docker: `rede-cefet_orderer.cefet` (orderer) e `<pro
 - Comando `osnadmin channel`: https://hyperledger-fabric.readthedocs.io/en/release-2.5/commands/osnadminchannel.html
 - `configtx.yaml`: https://hyperledger-fabric.readthedocs.io/en/release-2.5/create_channel/create_channel_config.html
 - Políticas: https://hyperledger-fabric.readthedocs.io/en/release-2.5/policies/policies.html
+- Mudar a configuração de um canal: https://hyperledger-fabric.readthedocs.io/en/release-2.5/config_update.html
+- Adicionar uma organização a um canal: https://hyperledger-fabric.readthedocs.io/en/release-2.5/channel_update_tutorial.html
 - Políticas de endosso: https://hyperledger-fabric.readthedocs.io/en/release-2.5/endorsement-policies.html
 - Ciclo de vida do chaincode: https://hyperledger-fabric.readthedocs.io/en/release-2.5/chaincode_lifecycle.html
 - Implantar um chaincode: https://hyperledger-fabric.readthedocs.io/en/release-2.5/deploy_chaincode.html
 - CouchDB como banco de estado: https://hyperledger-fabric.readthedocs.io/en/release-2.5/couchdb_as_state_database.html
+- Dados privados e coleções da própria organização: https://hyperledger-fabric.readthedocs.io/en/release-2.5/private-data/private-data.html
 - Exemplo oficial (test-network): https://github.com/hyperledger/fabric-samples/tree/main/test-network
 - Chaincode de exemplo oficial (`asset-transfer-basic`): https://github.com/hyperledger/fabric-samples/tree/main/asset-transfer-basic
 - Biblioteca de chaincode em Node.js: https://hyperledger.github.io/fabric-chaincode-node/main/api/

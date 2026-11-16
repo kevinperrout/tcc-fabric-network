@@ -2,8 +2,9 @@
 # Camada 3, parte 4: o chaincode do projeto.
 # Compila (se for TypeScript), empacota, instala nos peers, aprova em cada
 # organização e confirma a definição no canal.
-# Pode ser rodado de novo depois de mudar o código: ele percebe que o pacote
-# mudou e atualiza o chaincode (próxima "sequência"). Se nada mudou, não faz nada.
+# Pode ser rodado de novo depois de mudar o código, a política de endosso ou as
+# organizações do canal: ele percebe a mudança e atualiza a definição do chaincode
+# (próxima "sequência"), com a aprovação de todas as organizações. Se nada mudou, não faz nada.
 # Uso: rede/projeto/4-chaincode.sh <projeto>      (ex.: lista-espera)
 source "$(dirname "$0")/../funcoes.sh"
 carregar_cefet
@@ -16,6 +17,8 @@ case $CHAINCODE_PASTA in
 esac
 [ -f "$CC_DIR/package.json" ] || falhar "chaincode não encontrado em $CC_DIR"
 PACOTE="$P/chaincode/$CHAINCODE.tar.gz"
+# Guarda a política de endosso da última definição confirmada, para perceber quando ela muda no .conf
+POLITICA_ARQ="$P/chaincode/$CHAINCODE.politica"
 POLITICA=()
 [ -z "$POLITICA_ENDOSSO" ] || POLITICA=(--signature-policy "$POLITICA_ENDOSSO")
 
@@ -68,6 +71,10 @@ if [ -n "$ATUAL" ]; then
       | contem "$PACKAGE_ID" || JA_VALE=nao
   done
 fi
+if [ "$JA_VALE" = "sim" ] && [ -f "$POLITICA_ARQ" ] && [ "$(cat "$POLITICA_ARQ")" != "$POLITICA_ENDOSSO" ]; then
+  JA_VALE=nao
+  ok "a política de endosso mudou no .conf: a definição será aprovada de novo"
+fi
 if [ "$JA_VALE" = "sim" ]; then
   SEQUENCIA=$ATUAL
   ok "o canal já usa este pacote (sequência $SEQUENCIA); nada a aprovar"
@@ -115,6 +122,7 @@ usar_identidade "${PRIMEIRA[@]}"
 peer lifecycle chaincode querycommitted --channelID "$CANAL" --name "$CHAINCODE" 2>/dev/null | sed 's/^/      /'
 peer lifecycle chaincode querycommitted --channelID "$CANAL" --name "$CHAINCODE" 2>/dev/null \
   | contem "Sequence: $SEQUENCIA" || falhar "a definição não foi confirmada no canal"
+printf '%s\n' "$POLITICA_ENDOSSO" > "$POLITICA_ARQ"
 
 echo
 echo "Chaincode $CHAINCODE valendo no canal $CANAL. Para testar, veja rede/README.md."

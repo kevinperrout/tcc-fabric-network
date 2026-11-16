@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Camada 3, parte 2: o canal do projeto.
 # Grava o configtx.yaml, gera o bloco 0 do canal e ativa o canal no orderer do CEFET.
+# Se o canal já existe, não muda nada (só busca o bloco 0 no orderer, se ele faltar).
 # Uso: rede/projeto/2-canal.sh <projeto>      (ex.: lista-espera)
 source "$(dirname "$0")/../funcoes.sh"
 carregar_cefet
@@ -18,9 +19,34 @@ for linha in "${ORGANIZACOES[@]}"; do
   [ -f "$P/organizacoes/$ORG/msp/config.yaml" ] || falhar "falta o MSP da $ORG. Rode antes: rede/projeto/1-organizacoes.sh $PROJETO"
 done
 ok "orderer no ar e MSPs das organizações prontos"
+mkdir -p "$P/configtx" "$P/canal"
+CANAL_ATIVO=nao
+if osnadmin_cefet channel list --channelID "$CANAL" 2>/dev/null | contem "Status: 200"; then
+  CANAL_ATIVO=sim
+fi
+
+# Canal que já existe: o bloco 0 dele é o que está no orderer. Ele não é gerado
+# de novo (um bloco novo seria diferente, e os peers não conseguiriam entrar com ele).
+# Organizações que entram ou saem depois: adicionar-organizacao.sh e remover-organizacao.sh.
+if [ "$CANAL_ATIVO" = "sim" ]; then
+  passo 2/4 "configtx.yaml do canal $CANAL"
+  ok "o canal já existe; o configtx.yaml e o bloco 0 não são gerados de novo"
+  passo 3/4 "bloco 0 do canal"
+  if [ -s "$BLOCO" ]; then
+    ok "bloco 0 em $BLOCO"
+  else
+    buscar_bloco oldest "$BLOCO"
+    ok "bloco 0 buscado no orderer e gravado em $BLOCO"
+  fi
+  passo 4/4 "ativar o canal no orderer do CEFET"
+  ok "o orderer já atende o canal $CANAL"
+  osnadmin_cefet channel list
+  echo
+  echo "Canal $CANAL ativo no orderer. Próximo: rede/projeto/3-peers.sh $PROJETO"
+  exit 0
+fi
 
 passo 2/4 "configtx.yaml do canal $CANAL"
-mkdir -p "$P/configtx" "$P/canal"
 {
   cat <<FIM
 # Configuração do canal $CANAL. O configtxgen lê este arquivo e gera o bloco 0 do canal.
@@ -45,31 +71,10 @@ Organizations:
       - orderer.cefet:$ORDERER_PORTA
 
 FIM
+  # O trecho de cada organização vem da função configtx_org, em rede/funcoes.sh
   for linha in "${ORGANIZACOES[@]}"; do
     ler_org "$linha"
-    cat <<FIM
-  - &$MSP
-    Name: $MSP
-    ID: $MSP
-    MSPDir: $P/organizacoes/$ORG/msp
-    Policies:
-      Readers:
-        Type: Signature
-        Rule: "OR('$MSP.admin', '$MSP.peer', '$MSP.client')"
-      Writers:
-        Type: Signature
-        Rule: "OR('$MSP.admin', '$MSP.client')"
-      Admins:
-        Type: Signature
-        Rule: "OR('$MSP.admin')"
-      Endorsement:
-        Type: Signature
-        Rule: "OR('$MSP.peer')"
-    AnchorPeers:
-      - Host: peer0.$ORG
-        Port: $PEER_PORTA
-
-FIM
+    configtx_org
   done
   cat <<FIM
 Capabilities:
@@ -169,17 +174,13 @@ rodar configtxgen -configPath "$P/configtx" -profile Canal -outputBlock "$BLOCO"
 ok "bloco 0 em $BLOCO"
 
 passo 4/4 "ativar o canal no orderer do CEFET"
-if osnadmin_cefet channel list --channelID "$CANAL" 2>/dev/null | contem "Status: 200"; then
-  ok "o orderer já atende o canal $CANAL"
-else
-  # Se um canal com este nome já existiu e foi removido sem o rede/projeto/remover.sh,
-  # sobra o registro do Raft dele no orderer; ele é apagado antes (veja o remover.sh).
-  if docker volume inspect rede-cefet_orderer.cefet > /dev/null 2>&1; then
-    rodar docker run --rm -v rede-cefet_orderer.cefet:/dados "$NODE_IMAGEM" \
-      rm -rf "/dados/etcdraft/wal/$CANAL" "/dados/etcdraft/snapshot/$CANAL"
-  fi
-  osnadmin_cefet channel join --channelID "$CANAL" --config-block "$BLOCO"
+# Se um canal com este nome já existiu e foi removido sem o rede/projeto/remover.sh,
+# sobra o registro do Raft dele no orderer; ele é apagado antes (veja o remover.sh).
+if docker volume inspect rede-cefet_orderer.cefet > /dev/null 2>&1; then
+  rodar docker run --rm -v rede-cefet_orderer.cefet:/dados "$NODE_IMAGEM" \
+    rm -rf "/dados/etcdraft/wal/$CANAL" "/dados/etcdraft/snapshot/$CANAL"
 fi
+osnadmin_cefet channel join --channelID "$CANAL" --config-block "$BLOCO"
 osnadmin_cefet channel list
 
 echo
