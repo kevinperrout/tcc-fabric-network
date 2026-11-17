@@ -6,17 +6,17 @@ import { ledger } from '../ledger';
 export const rotasEventos = Router();
 
 // Middleware simples para descobrir qual CET esta chamando com base no token do cabecalho
-function identificarCet(req: Request): 'CET-RJ' | 'CET-SP' | null {
+function identificarCet(req: Request): string | null {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return null;
   }
 
   const token = authHeader.substring(7).trim();
-  if (token === config.tokenCetRj) return 'CET-RJ';
-  if (token === config.tokenCetSp) return 'CET-SP';
+  if (!token) return null;
 
-  return null;
+  const cet = config.fabric.cets.find((c) => c.token === token);
+  return cet ? cet.nome : null;
 }
 
 // POST /eventos - Recebe uma nova movimentacao do SNT e grava no ledger

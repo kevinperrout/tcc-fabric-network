@@ -128,6 +128,10 @@ async function testar() {
   console.log('\n--- 11. Testando GET /lista?data=2026-03-15&orgao=CORACAO (esperado vazia) ---');
   const resListaCoracao = await fetch(`${baseUrl}/lista?data=2026-03-15&orgao=CORACAO`);
   console.log('Status:', resListaCoracao.status, JSON.stringify(await resListaCoracao.json(), null, 2));
+
+  console.log('\n--- 12. Testando GET /cets ---');
+  const resCets = await fetch(`${baseUrl}/cets`);
+  console.log('Status:', resCets.status, JSON.stringify(await resCets.json(), null, 2));
 }
 
 testar().catch(console.error);

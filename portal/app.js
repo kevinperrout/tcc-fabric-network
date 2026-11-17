@@ -55,9 +55,44 @@ function txIdValido(txId) {
 // ============================================================================
 document.addEventListener('DOMContentLoaded', () => {
   statusApiPronto = verificarStatusApi();
+  carregarCetsDisponiveis();
   const inputDataLimite = document.getElementById('input-data-limite');
   if (inputDataLimite) inputDataLimite.value = '2026-04-01';
 });
+
+// Preenche o filtro de CETs dinamicamente a partir das CETs credenciadas (GET /cets)
+async function carregarCetsDisponiveis() {
+  const selectCet = document.getElementById('select-filtro-cet');
+  if (!selectCet) return;
+
+  try {
+    const res = await fetch(`${API_URL}/cets`);
+    if (!res.ok) return;
+    const dados = await res.json();
+    const lista = Array.isArray(dados?.cets) ? dados.cets : [];
+    const valorAtual = selectCet.value;
+
+    selectCet.innerHTML = '';
+    const optTodas = document.createElement('option');
+    optTodas.value = '';
+    optTodas.textContent = 'Todas as CETs';
+    selectCet.appendChild(optTodas);
+
+    const siglas = [...new Set(lista.map((c) => c.sigla).filter(Boolean))].sort();
+    for (const sigla of siglas) {
+      const opt = document.createElement('option');
+      opt.value = sigla;
+      opt.textContent = sigla;
+      selectCet.appendChild(opt);
+    }
+
+    if (valorAtual && siglas.includes(valorAtual)) {
+      selectCet.value = valorAtual;
+    }
+  } catch {
+    // Se a API ainda estiver offline no carregamento, mantém "Todas as CETs"
+  }
+}
 
 // Verifica a conexão com a API e o modo de execução
 async function verificarStatusApi() {
@@ -376,8 +411,12 @@ async function consultarFilaGeral(event) {
       throw new Error(dados.mensagem || dados.erro || `Erro HTTP ${res.status}`);
     }
 
+    if (selectCet && selectCet.options.length <= 1) {
+      await carregarCetsDisponiveis();
+    }
+
     ultimoResultadoFila = dados;
-    renderizarFilaGeral(dados, cetFiltro);
+    renderizarFilaGeral(dados, selectCet ? selectCet.value : cetFiltro);
   } catch (err) {
     mostrarErroGeral(tratarMensagemErro(err));
   } finally {

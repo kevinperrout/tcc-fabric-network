@@ -1,4 +1,4 @@
-// Regras do chaincode "movimentacao" (contrato v1.4).
+// Regras do chaincode "movimentacao" (contrato v1.5).
 //
 // Este arquivo só tem funções "puras": recebem dados e devolvem dados, sem falar com o ledger.
 // Assim dá para testar todas as regras sem precisar da rede Fabric.
@@ -10,9 +10,33 @@
 
 export type TipoEvento = 'INCLUSAO' | 'SUSPENSAO' | 'REATIVACAO' | 'REMOCAO';
 export type Status = 'ATIVO' | 'SUSPENSO' | 'REMOVIDO';
-export type Cet = 'CET-RJ' | 'CET-SP';
+export type Cet = string;
 export type Motivo = 'transplante' | 'obito' | null;
 export type TipoOrgao = 'RIM' | 'FIGADO' | 'CORACAO' | 'PULMAO' | 'PANCREAS' | 'CORNEA';
+
+// Cadastro de uma CET credenciada no ledger (chave CET#<mspId>)
+export interface CadastroCet {
+  docType: 'cet';
+  mspId: string;
+  sigla: Cet;
+  ativa: boolean;
+  atualizadoEm: string;
+}
+
+// Índice para garantir que uma sigla ativa pertença a apenas uma organização (chave SIGLA#<sigla>)
+export interface IndiceSiglaCet {
+  docType: 'siglaCet';
+  sigla: Cet;
+  mspId: string;
+}
+
+// Retorno público do ListarCets (sem docType)
+export interface CetCadastrada {
+  mspId: string;
+  sigla: Cet;
+  ativa: boolean;
+  atualizadoEm: string;
+}
 
 // O evento que chega da API
 export interface Evento {
@@ -98,6 +122,12 @@ const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 // Data só com o dia: 2026-03-15 (usada nas consultas)
 const FORMATO_DIA = /^\d{4}-\d{2}-\d{2}$/;
 
+// Sigla de CET no formato CET-UF (ex.: CET-RJ, CET-SP, CET-MG)
+export const FORMATO_CET = /^CET-[A-Z]{2}$/;
+
+// Identificador MSP da organização no Fabric (ex.: CetRjMSP, CetMgMSP)
+export const FORMATO_MSP = /^[A-Za-z0-9]{1,60}MSP$/;
+
 // Os únicos campos que um evento pode ter. Qualquer outro é recusado.
 const CAMPOS_DO_EVENTO = ['idEventoOrigem', 'paciente', 'tipo', 'cet', 'orgao', 'dataOcorrencia', 'sequencia', 'motivo'];
 
@@ -149,7 +179,7 @@ export function lerEvento(eventoJSON: string): Evento {
   if (!TIPOS.includes(dados.tipo)) {
     problemas.push(`tipo inválido: ${dados.tipo}`);
   }
-  if (dados.cet !== 'CET-RJ' && dados.cet !== 'CET-SP') {
+  if (typeof dados.cet !== 'string' || !FORMATO_CET.test(dados.cet)) {
     problemas.push(`cet inválida: ${dados.cet}`);
   }
   if (!ORGAOS.includes(dados.orgao)) {
@@ -188,23 +218,47 @@ export function lerEvento(eventoJSON: string): Evento {
 }
 
 // ---------------------------------------------------------------------------
-// Regra 2: a CET do evento precisa ser a organização que assinou (CET_NAO_AUTORIZADA)
+// Regra 2 e governança: credenciamento pelo SNT e conferência da CET assinante (CET_NAO_AUTORIZADA)
 // ---------------------------------------------------------------------------
 
-// Cada CET é uma organização da rede. O MSP ID diz de qual organização é o certificado de quem enviou.
-const CET_DE_CADA_ORGANIZACAO: Record<string, Cet> = {
-  CetRjMSP: 'CET-RJ',
-  CetSpMSP: 'CET-SP',
-};
-
-export function conferirCetDeQuemAssinou(evento: Evento, mspDeQuemAssinou: string): void {
-  const cetDeQuemAssinou = CET_DE_CADA_ORGANIZACAO[mspDeQuemAssinou];
-  if (cetDeQuemAssinou === undefined) {
-    // Ex.: o SNT (SntMSP) aprova as movimentações, mas não registra eventos de CET.
-    throw erro('CET_NAO_AUTORIZADA', `a organização ${mspDeQuemAssinou} não registra movimentações`);
+// Apenas o administrador do SNT (SntMSP com atributo hf.Type == "admin") pode credenciar/descredenciar CETs.
+export function conferirAdminSnt(mspId: string, hfType: string | null | undefined): void {
+  if (mspId !== 'SntMSP' || hfType !== 'admin') {
+    throw erro('CET_NAO_AUTORIZADA', 'apenas o administrador do SNT (SntMSP) pode gerenciar o credenciamento de CETs');
   }
-  if (cetDeQuemAssinou !== evento.cet) {
-    throw erro('CET_NAO_AUTORIZADA', `quem assinou é da ${cetDeQuemAssinou}, mas o evento é da ${evento.cet}`);
+}
+
+// Valida os parâmetros do CredenciarCet (DADOS_INVALIDOS).
+export function validarDadosCredenciamento(mspId: string, sigla: string): void {
+  if (typeof mspId !== 'string' || !FORMATO_MSP.test(mspId)) {
+    throw erro('DADOS_INVALIDOS', `mspId inválido: ${mspId}`);
+  }
+  if (mspId === 'SntMSP') {
+    throw erro('DADOS_INVALIDOS', 'o SNT (SntMSP) não pode ser credenciado como CET');
+  }
+  if (typeof sigla !== 'string' || !FORMATO_CET.test(sigla)) {
+    throw erro('DADOS_INVALIDOS', `sigla inválida: ${sigla} (esperado CET-UF)`);
+  }
+}
+
+// Valida o mspId informado no DescredenciarCet (DADOS_INVALIDOS).
+export function validarMspId(mspId: string): void {
+  if (typeof mspId !== 'string' || !FORMATO_MSP.test(mspId)) {
+    throw erro('DADOS_INVALIDOS', `mspId inválido: ${mspId}`);
+  }
+}
+
+// Confere no cadastro lido do ledger se quem assinou é uma CET ativa e corresponde ao evento.
+export function conferirCetDeQuemAssinou(
+  evento: Evento,
+  mspDeQuemAssinou: string,
+  cadastroCet: CadastroCet | null
+): void {
+  if (!cadastroCet || !cadastroCet.ativa) {
+    throw erro('CET_NAO_AUTORIZADA', `a organização ${mspDeQuemAssinou} não está credenciada como CET ativa`);
+  }
+  if (cadastroCet.sigla !== evento.cet) {
+    throw erro('CET_NAO_AUTORIZADA', `quem assinou é da ${cadastroCet.sigla}, mas o evento é da ${evento.cet}`);
   }
 }
 

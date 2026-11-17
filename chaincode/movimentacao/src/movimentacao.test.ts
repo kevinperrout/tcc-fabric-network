@@ -33,6 +33,7 @@ class LedgerFalso {
   gravacoes: string[] = []; // tudo que foi gravado, na ordem (para comparar dois peers)
   numeroTx = 0;
   msp = 'CetRjMSP'; // organização de quem "assina" a próxima transação
+  hfType: string | null = 'client'; // atributo hf.Type do certificado de quem assina
 
   // Monta o ctx que o chaincode recebe em cada transação
   ctx(): any {
@@ -41,7 +42,10 @@ class LedgerFalso {
     // Horário da transação: fixo e crescente, como se viesse do Fabric
     const horario = new Date(Date.UTC(2026, 9, 18, 12, 0, this.numeroTx));
     return {
-      clientIdentity: { getMSPID: () => this.msp },
+      clientIdentity: {
+        getMSPID: () => this.msp,
+        getAttributeValue: (nome: string) => (nome === 'hf.Type' ? this.hfType : null),
+      },
       stub: {
         getTxID: () => txId,
         getDateTimestamp: () => horario,
@@ -104,15 +108,50 @@ function evento(campos: Record<string, any>): string {
 }
 
 // Grava um evento assinando como a organização informada
-async function registrar(ledger: LedgerFalso, json: string, msp = 'CetRjMSP') {
+async function registrar(ledger: LedgerFalso, json: string, msp = 'CetRjMSP', hfType = 'client') {
   ledger.msp = msp;
+  ledger.hfType = hfType;
   return JSON.parse(await cc.RegistrarMovimentacao(ledger.ctx(), json));
 }
 
 // Confere se a gravação foi recusada com o código esperado no começo da mensagem
-async function recusa(ledger: LedgerFalso, json: string, codigo: string, msp = 'CetRjMSP') {
+async function recusa(ledger: LedgerFalso, json: string, codigo: string, msp = 'CetRjMSP', hfType = 'client') {
   ledger.msp = msp;
+  ledger.hfType = hfType;
   await assert.rejects(cc.RegistrarMovimentacao(ledger.ctx(), json), (e: any) => e.message.startsWith(`${codigo}:`));
+}
+
+async function credenciar(
+  ledger: LedgerFalso,
+  mspId: string,
+  sigla: string,
+  callerMsp = 'SntMSP',
+  hfType: string | null = 'admin'
+) {
+  ledger.msp = callerMsp;
+  ledger.hfType = hfType;
+  return JSON.parse(await cc.CredenciarCet(ledger.ctx(), mspId, sigla));
+}
+
+async function descredenciar(
+  ledger: LedgerFalso,
+  mspId: string,
+  callerMsp = 'SntMSP',
+  hfType: string | null = 'admin'
+) {
+  ledger.msp = callerMsp;
+  ledger.hfType = hfType;
+  return JSON.parse(await cc.DescredenciarCet(ledger.ctx(), mspId));
+}
+
+async function listarCets(ledger: LedgerFalso) {
+  return JSON.parse(await cc.ListarCets(ledger.ctx()));
+}
+
+async function credenciarPadrao(ledger: LedgerFalso): Promise<LedgerFalso> {
+  await credenciar(ledger, 'CetRjMSP', 'CET-RJ');
+  await credenciar(ledger, 'CetSpMSP', 'CET-SP');
+  return ledger;
 }
 
 async function lista(ledger: LedgerFalso, data: string) {
@@ -128,15 +167,15 @@ async function historico(ledger: LedgerFalso, paciente: string, data: string) {
 // ---------------------------------------------------------------------------
 
 test('grava a INCLUSAO, o resumo do paciente e o marcador do idEventoOrigem', async () => {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
   const resposta = await registrar(ledger, evento({}));
 
-  assert.equal(resposta.txId, 'tx0001');
-  assert.equal(resposta.timestamp, '2026-10-18T12:00:01.000Z'); // horário da transação, não do computador
+  assert.equal(resposta.txId, 'tx0003');
+  assert.equal(resposta.timestamp, '2026-10-18T12:00:03.000Z'); // horário da transação, não do computador
 
   const ev = ledger.ler(`PAC#${A}#SNT-0001`);
   assert.equal(ev.docType, 'evento');
-  assert.equal(ev.txId, 'tx0001');
+  assert.equal(ev.txId, 'tx0003');
   assert.equal(ev.motivo, null);
 
   const pac = ledger.ler(`PAC#${A}`);
@@ -152,8 +191,8 @@ test('grava a INCLUSAO, o resumo do paciente e o marcador do idEventoOrigem', as
 test('dois peers com a mesma transação gravam exatamente os mesmos bytes', async () => {
   // Na rede, o peer do SNT e o da CET executam o chaincode separados.
   // Se o resultado for diferente em um byte, o Fabric recusa a transação.
-  const peerCet = new LedgerFalso();
-  const peerSnt = new LedgerFalso();
+  const peerCet = await credenciarPadrao(new LedgerFalso());
+  const peerSnt = await credenciarPadrao(new LedgerFalso());
   await registrar(peerCet, evento({}));
   await registrar(peerSnt, evento({}));
   assert.deepEqual(peerCet.gravacoes, peerSnt.gravacoes);
@@ -164,26 +203,105 @@ test('dois peers com a mesma transação gravam exatamente os mesmos bytes', asy
 // ---------------------------------------------------------------------------
 
 test('recusa campo fora do contrato, nome no lugar do pseudônimo, data impossível e JSON quebrado', async () => {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
+  const tamanhoAntes = ledger.estado.size;
   await recusa(ledger, evento({ nomeReal: 'Joao da Silva' }), 'DADOS_INVALIDOS');
   await recusa(ledger, evento({ paciente: 'Joao da Silva' }), 'DADOS_INVALIDOS');
   await recusa(ledger, evento({ dataOcorrencia: '2026-02-30T10:00:00.000Z' }), 'DADOS_INVALIDOS');
   await recusa(ledger, evento({ dataOcorrencia: '2026-01-10T10:00:00Z' }), 'DADOS_INVALIDOS'); // sem milissegundos
   await recusa(ledger, evento({ motivo: 'obito' }), 'DADOS_INVALIDOS'); // motivo fora da REMOCAO
   await recusa(ledger, evento({ tipo: 'REMOCAO', motivo: null }), 'DADOS_INVALIDOS'); // REMOCAO sem motivo
+  await recusa(ledger, evento({ cet: 'CET-12' }), 'DADOS_INVALIDOS'); // sigla fora do formato CET-UF
   await recusa(ledger, '{ isto não é json', 'DADOS_INVALIDOS');
-  assert.equal(ledger.estado.size, 0); // nada foi gravado
+  assert.equal(ledger.estado.size, tamanhoAntes); // nada foi gravado
 });
 
 // ---------------------------------------------------------------------------
-// Regra 2: CET de quem assinou (CET_NAO_AUTORIZADA)
+// Regra 2 e governança: CET de quem assinou e credenciamento pelo SNT
 // ---------------------------------------------------------------------------
 
 test('recusa evento da CET-RJ assinado pela CET-SP e evento assinado pelo SNT', async () => {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
+  const tamanhoAntes = ledger.estado.size;
   await recusa(ledger, evento({}), 'CET_NAO_AUTORIZADA', 'CetSpMSP');
   await recusa(ledger, evento({}), 'CET_NAO_AUTORIZADA', 'SntMSP');
-  assert.equal(ledger.estado.size, 0);
+  assert.equal(ledger.estado.size, tamanhoAntes);
+});
+
+test('credenciamento restrito ao administrador do SNT e ciclo de vida de uma nova CET', async () => {
+  const ledger = new LedgerFalso();
+
+  // User1 do SNT (hf.Type = client) e Admin de uma CET não podem credenciar nem descredenciar
+  ledger.msp = 'SntMSP';
+  ledger.hfType = 'client';
+  await assert.rejects(cc.CredenciarCet(ledger.ctx(), 'CetMgMSP', 'CET-MG'), /^Error: CET_NAO_AUTORIZADA:/);
+
+  ledger.msp = 'CetRjMSP';
+  ledger.hfType = 'admin';
+  await assert.rejects(cc.CredenciarCet(ledger.ctx(), 'CetMgMSP', 'CET-MG'), /^Error: CET_NAO_AUTORIZADA:/);
+
+  // Organização ainda não credenciada não grava evento
+  await recusa(ledger, evento({ cet: 'CET-MG' }), 'CET_NAO_AUTORIZADA', 'CetMgMSP');
+
+  // Admin do SNT credencia CET-MG -> passa a gravar normalmente
+  const cred = await credenciar(ledger, 'CetMgMSP', 'CET-MG');
+  assert.equal(cred.mspId, 'CetMgMSP');
+  assert.equal(cred.sigla, 'CET-MG');
+  assert.equal(cred.ativa, true);
+
+  await registrar(ledger, evento({ idEventoOrigem: 'MG-0001', cet: 'CET-MG' }), 'CetMgMSP');
+  assert.equal(ledger.ler(`PAC#${A}`).cet, 'CET-MG');
+
+  // User1 do SNT e Admin de CET não podem descredenciar
+  ledger.msp = 'SntMSP';
+  ledger.hfType = 'client';
+  await assert.rejects(cc.DescredenciarCet(ledger.ctx(), 'CetMgMSP'), /^Error: CET_NAO_AUTORIZADA:/);
+  ledger.msp = 'CetMgMSP';
+  ledger.hfType = 'admin';
+  await assert.rejects(cc.DescredenciarCet(ledger.ctx(), 'CetMgMSP'), /^Error: CET_NAO_AUTORIZADA:/);
+
+  // Admin do SNT descredencia CET-MG -> não grava nem para paciente incluído antes, mas histórico permanece
+  const descred = await descredenciar(ledger, 'CetMgMSP');
+  assert.equal(descred.ativa, false);
+  await recusa(
+    ledger,
+    evento({ idEventoOrigem: 'MG-0002', tipo: 'SUSPENSAO', cet: 'CET-MG', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }),
+    'CET_NAO_AUTORIZADA',
+    'CetMgMSP'
+  );
+  assert.ok(ledger.ler(`PAC#${A}#MG-0001`) !== null);
+
+  // Re-credenciar com a mesma sigla volta a permitir gravação
+  await credenciar(ledger, 'CetMgMSP', 'CET-MG');
+  await registrar(
+    ledger,
+    evento({ idEventoOrigem: 'MG-0002', tipo: 'SUSPENSAO', cet: 'CET-MG', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }),
+    'CetMgMSP'
+  );
+  assert.equal(ledger.ler(`PAC#${A}`).status, 'SUSPENSO');
+});
+
+test('credenciamento valida formatos, impede SNT como CET e impede sigla duplicada ativa', async () => {
+  const ledger = await credenciarPadrao(new LedgerFalso());
+
+  ledger.msp = 'SntMSP';
+  ledger.hfType = 'admin';
+  await assert.rejects(cc.CredenciarCet(ledger.ctx(), 'SntMSP', 'CET-DF'), /^Error: DADOS_INVALIDOS:/);
+  await assert.rejects(cc.CredenciarCet(ledger.ctx(), 'invalido', 'CET-MG'), /^Error: DADOS_INVALIDOS:/);
+  await assert.rejects(cc.CredenciarCet(ledger.ctx(), 'CetMgMSP', 'MG'), /^Error: DADOS_INVALIDOS:/);
+  await assert.rejects(cc.CredenciarCet(ledger.ctx(), 'CetMgMSP', 'CET-RJ'), /^Error: DADOS_INVALIDOS:/); // sigla já ativa em CetRjMSP
+  await assert.rejects(cc.CredenciarCet(ledger.ctx(), 'CetRjMSP', 'CET-MG'), /^Error: DADOS_INVALIDOS:/); // org ativa com outra sigla
+  await assert.rejects(cc.DescredenciarCet(ledger.ctx(), 'CetInexistenteMSP'), /^Error: DADOS_INVALIDOS:/);
+  await assert.rejects(cc.DescredenciarCet(ledger.ctx(), 'invalido'), /^Error: DADOS_INVALIDOS:/);
+
+  // Após descredenciar CetRjMSP, outra org pode assumir a sigla se necessário
+  await descredenciar(ledger, 'CetRjMSP');
+  await credenciar(ledger, 'CetRjNovaMSP', 'CET-RJ');
+  const cets = await listarCets(ledger);
+  assert.equal(cets.length, 3);
+  assert.equal(cets.find((c: any) => c.mspId === 'CetRjMSP').ativa, false);
+  assert.equal(cets.find((c: any) => c.mspId === 'CetRjNovaMSP').ativa, true);
+  assert.equal(cets.find((c: any) => c.mspId === 'CetSpMSP').ativa, true);
 });
 
 // ---------------------------------------------------------------------------
@@ -191,7 +309,7 @@ test('recusa evento da CET-RJ assinado pela CET-SP e evento assinado pelo SNT', 
 // ---------------------------------------------------------------------------
 
 test('recusa o mesmo idEventoOrigem, mesmo que seja para outro paciente', async () => {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
   await registrar(ledger, evento({}));
   await recusa(ledger, evento({}), 'EVENTO_DUPLICADO');
   await recusa(ledger, evento({ paciente: B }), 'EVENTO_DUPLICADO');
@@ -202,13 +320,13 @@ test('recusa o mesmo idEventoOrigem, mesmo que seja para outro paciente', async 
 // ---------------------------------------------------------------------------
 
 test('recusa movimentar paciente que ainda não foi incluído', async () => {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
   await recusa(ledger, evento({ tipo: 'SUSPENSAO' }), 'TRANSICAO_INVALIDA');
   await recusa(ledger, evento({ sequencia: 2 }), 'TRANSICAO_INVALIDA'); // INCLUSAO com sequencia 2
 });
 
 test('recusa transições impossíveis e qualquer evento depois da REMOCAO', async () => {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
   await registrar(ledger, evento({}));
   // reativar quem está ATIVO
   await recusa(ledger, evento({ idEventoOrigem: 'SNT-0002', tipo: 'REATIVACAO', sequencia: 2 }), 'TRANSICAO_INVALIDA');
@@ -220,14 +338,14 @@ test('recusa transições impossíveis e qualquer evento depois da REMOCAO', asy
 });
 
 test('recusa a CET-SP movimentando paciente incluído pela CET-RJ', async () => {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
   await registrar(ledger, evento({}));
   // Aqui a CET-SP assina um evento da própria CET-SP (passa na regra 2), mas o paciente é da CET-RJ
   await recusa(ledger, evento({ idEventoOrigem: 'SNT-0002', tipo: 'SUSPENSAO', cet: 'CET-SP', sequencia: 2 }), 'TRANSICAO_INVALIDA', 'CetSpMSP');
 });
 
 test('recusa sequência pulada e data voltando no tempo', async () => {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
   await registrar(ledger, evento({}));
   await recusa(ledger, evento({ idEventoOrigem: 'SNT-0002', tipo: 'SUSPENSAO', sequencia: 3 }), 'TRANSICAO_INVALIDA');
   await recusa(ledger, evento({ idEventoOrigem: 'SNT-0003', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-01-09T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
@@ -242,7 +360,7 @@ test('recusa sequência pulada e data voltando no tempo', async () => {
 //   B: incluído em 20/01
 //   C: incluído em 25/01 (CET-SP), removido por transplante em 10/02
 async function cenario(): Promise<LedgerFalso> {
-  const ledger = new LedgerFalso();
+  const ledger = await credenciarPadrao(new LedgerFalso());
   await registrar(ledger, evento({}));
   await registrar(ledger, evento({ idEventoOrigem: 'SNT-0002', paciente: B, dataOcorrencia: '2026-01-20T10:00:00.000Z' }));
   await registrar(ledger, evento({ idEventoOrigem: 'SNT-0003', paciente: C, cet: 'CET-SP', dataOcorrencia: '2026-01-25T10:00:00.000Z' }), 'CetSpMSP');

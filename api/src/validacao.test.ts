@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validarEvento, validarDataIsoUtc, validarDataConsulta, pseudonimoValido, Evento } from './validacao';
 import { FabricTestes } from './fabricTestes';
+import { parsearCets } from './config';
 
 // Pseudonimos de teste no formato do contrato v1.3 (64 caracteres hexadecimais)
 const PAC_A = 'a'.repeat(64);
@@ -338,4 +339,66 @@ test('FabricTestes deve recusar duplicado com o codigo EVENTO_DUPLICADO na mensa
   const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({}), 'CET-RJ');
   recusaCom(fabric, eventoA({}), 'EVENTO_DUPLICADO');
+});
+
+test('validarEvento aceita qualquer CET-UF valida e recusa siglas fora do padrao (v1.5)', () => {
+  assert.equal(
+    validarEvento({
+      idEventoOrigem: 'SNT-MG-1',
+      paciente: PAC_A,
+      tipo: 'INCLUSAO',
+      cet: 'CET-MG',
+      orgao: 'RIM',
+      dataOcorrencia: '2026-03-15T10:00:00.000Z',
+      sequencia: 1,
+    }).length,
+    0
+  );
+
+  for (const invalida of ['CET-12', 'MG', 'cet-mg', 'CET-RIO', '']) {
+    const problemas = validarEvento({
+      idEventoOrigem: 'SNT-MG-2',
+      paciente: PAC_A,
+      tipo: 'INCLUSAO',
+      cet: invalida,
+      orgao: 'RIM',
+      dataOcorrencia: '2026-03-15T10:00:00.000Z',
+      sequencia: 1,
+    });
+    assert.ok(problemas.some((p) => p.includes('cet invalida')));
+  }
+});
+
+test('parsearCets aceita JSON valido e recusa configuracao malformada (v1.5)', () => {
+  const cets = parsearCets(
+    JSON.stringify([
+      { sigla: 'CET-RJ', mspId: 'CetRjMSP', dominio: 'cetrj', endpoint: 'peer0.cetrj:7051', token: 'tok-rj' },
+      { sigla: 'CET-MG', mspId: 'CetMgMSP', dominio: 'cetmg', endpoint: '192.168.56.10:10051', token: 'tok-mg' },
+    ])
+  );
+  assert.equal(cets.length, 2);
+  assert.equal(cets[1].nome, 'CET-MG');
+  assert.equal(cets[1].endpoint, '192.168.56.10:10051');
+
+  assert.throws(() => parsearCets('nao-eh-json'), /JSON valido/);
+  assert.throws(() => parsearCets('[]'), /array JSON nao vazio/);
+  assert.throws(
+    () => parsearCets(JSON.stringify([{ sigla: 'INVALIDA', mspId: 'X', dominio: 'x', endpoint: 'x:1', token: 't' }])),
+    /sigla\/nome invalido/
+  );
+});
+
+test('FabricTestes lista CETs configuradas e recusa CET nao configurada (v1.5)', () => {
+  const fabric = new FabricTestes();
+  const cets = fabric.listarCets();
+  assert.deepEqual(
+    cets.map((c) => c.sigla),
+    ['CET-RJ', 'CET-SP']
+  );
+  assert.ok(cets.every((c) => c.ativa === true));
+
+  assert.throws(
+    () => fabric.registrarMovimentacao(eventoA({ cet: 'CET-MG' }), 'CET-MG'),
+    (err: any) => err.codigo === 'CET_NAO_AUTORIZADA'
+  );
 });

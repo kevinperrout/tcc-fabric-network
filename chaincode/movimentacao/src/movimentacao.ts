@@ -7,12 +7,18 @@
 //   PAC#<pseudonimo>                    -> resumo atual do paciente (docType "paciente")
 //   PAC#<pseudonimo>#<idEventoOrigem>   -> cada evento, gravado uma vez e nunca mais alterado (docType "evento")
 //   EVT#<idEventoOrigem>                -> marcador para recusar o mesmo idEventoOrigem duas vezes
+//   CET#<mspId>                         -> cadastro da CET credenciada pelo SNT (docType "cet")
+//   SIGLA#<sigla>                       -> índice para impedir sigla ativa em duas organizações (docType "siglaCet")
 
 import { Context, Contract } from 'fabric-contract-api';
 import {
+  CadastroCet,
+  CetCadastrada,
   EstadoPaciente,
   EventoGravado,
   FORMATO_PSEUDONIMO,
+  IndiceSiglaCet,
+  conferirAdminSnt,
   conferirCetDeQuemAssinou,
   conferirIntegridade,
   erro,
@@ -21,6 +27,8 @@ import {
   montarHistorico,
   montarLista,
   novoEstado,
+  validarDadosCredenciamento,
+  validarMspId,
 } from './regras';
 
 // ---------------------------------------------------------------------------
@@ -37,6 +45,14 @@ function chaveEvento(pseudonimo: string, idEventoOrigem: string): string {
 
 function chaveMarcador(idEventoOrigem: string): string {
   return `EVT#${idEventoOrigem}`;
+}
+
+function chaveCet(mspId: string): string {
+  return `CET#${mspId}`;
+}
+
+function chaveSigla(sigla: string): string {
+  return `SIGLA#${sigla}`;
 }
 
 // Grava um objeto como JSON no world state
@@ -105,8 +121,10 @@ export class MovimentacaoContrato extends Contract {
     // Regra 1: formato (só os campos do contrato, com os formatos certos)
     const evento = lerEvento(eventoJSON);
 
-    // Regra 2: a CET do evento tem que ser a organização de quem assinou a transação
-    conferirCetDeQuemAssinou(evento, ctx.clientIdentity.getMSPID());
+    // Regra 2: a organização que assinou precisa ser uma CET credenciada e ativa correspondente ao evento
+    const msp = ctx.clientIdentity.getMSPID();
+    const cadastroCet = await ler<CadastroCet>(ctx, chaveCet(msp));
+    conferirCetDeQuemAssinou(evento, msp, cadastroCet);
 
     // Regra 3: o mesmo idEventoOrigem não pode ser gravado duas vezes
     // (o marcador EVT# vale para qualquer paciente, por isso não basta olhar a chave do evento)
@@ -170,5 +188,86 @@ export class MovimentacaoContrato extends Contract {
     const limite = limiteDaConsulta(dataISO);
     const eventos = await eventosAteData(ctx, limite);
     return JSON.stringify(montarLista(eventos, limite, orgaoFiltro));
+  }
+
+  // Credencia uma organização como CET autorizada a registrar eventos.
+  // Restrita ao administrador do SNT (SntMSP com atributo hf.Type == "admin").
+  async CredenciarCet(ctx: Context, mspId: string, sigla: string): Promise<string> {
+    conferirAdminSnt(ctx.clientIdentity.getMSPID(), ctx.clientIdentity.getAttributeValue('hf.Type'));
+    validarDadosCredenciamento(mspId, sigla);
+
+    const indiceSigla = await ler<IndiceSiglaCet>(ctx, chaveSigla(sigla));
+    if (indiceSigla !== null && indiceSigla.mspId !== mspId) {
+      const donaAtual = await ler<CadastroCet>(ctx, chaveCet(indiceSigla.mspId));
+      if (donaAtual !== null && donaAtual.ativa) {
+        throw erro('DADOS_INVALIDOS', `a sigla ${sigla} já pertence a outra organização (${indiceSigla.mspId})`);
+      }
+    }
+
+    const cadastroAtual = await ler<CadastroCet>(ctx, chaveCet(mspId));
+    if (cadastroAtual !== null && cadastroAtual.ativa && cadastroAtual.sigla !== sigla) {
+      throw erro('DADOS_INVALIDOS', `a organização ${mspId} já está ativa como ${cadastroAtual.sigla}; descredencie antes`);
+    }
+
+    const txId = ctx.stub.getTxID();
+    const agora = ctx.stub.getDateTimestamp().toISOString();
+
+    const cadastro: CadastroCet = {
+      docType: 'cet',
+      mspId,
+      sigla,
+      ativa: true,
+      atualizadoEm: agora,
+    };
+    const indice: IndiceSiglaCet = {
+      docType: 'siglaCet',
+      sigla,
+      mspId,
+    };
+
+    await gravar(ctx, chaveCet(mspId), cadastro);
+    await gravar(ctx, chaveSigla(sigla), indice);
+    ctx.stub.setEvent('CetCredenciada', Buffer.from(JSON.stringify({ txId, mspId, sigla })));
+
+    return JSON.stringify({ txId, mspId, sigla, ativa: true, timestamp: agora });
+  }
+
+  // Descredencia uma CET (ativa = false), impedindo novas gravações sem apagar o histórico.
+  // Restrita ao administrador do SNT (SntMSP com atributo hf.Type == "admin").
+  async DescredenciarCet(ctx: Context, mspId: string): Promise<string> {
+    conferirAdminSnt(ctx.clientIdentity.getMSPID(), ctx.clientIdentity.getAttributeValue('hf.Type'));
+    validarMspId(mspId);
+
+    const cadastroAtual = await ler<CadastroCet>(ctx, chaveCet(mspId));
+    if (cadastroAtual === null) {
+      throw erro('DADOS_INVALIDOS', `a organização ${mspId} não está cadastrada como CET`);
+    }
+
+    const txId = ctx.stub.getTxID();
+    const agora = ctx.stub.getDateTimestamp().toISOString();
+
+    const atualizado: CadastroCet = {
+      ...cadastroAtual,
+      ativa: false,
+      atualizadoEm: agora,
+    };
+
+    await gravar(ctx, chaveCet(mspId), atualizado);
+    ctx.stub.setEvent('CetDescredenciada', Buffer.from(JSON.stringify({ txId, mspId, sigla: cadastroAtual.sigla })));
+
+    return JSON.stringify({ txId, mspId, sigla: cadastroAtual.sigla, ativa: false, timestamp: agora });
+  }
+
+  // Lista todas as CETs cadastradas no ledger (ativas e inativas). Chamada com evaluateTransaction.
+  async ListarCets(ctx: Context): Promise<string> {
+    const iterador = await ctx.stub.getStateByRange('CET#', 'CET$');
+    const cets = await lerTudo<CadastroCet>(iterador);
+    const retorno: CetCadastrada[] = cets.map(({ mspId, sigla, ativa, atualizadoEm }) => ({
+      mspId,
+      sigla,
+      ativa,
+      atualizadoEm,
+    }));
+    return JSON.stringify(retorno);
   }
 }

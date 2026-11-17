@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "92afd57d-f454-44d0-918f-f3d333cf0e5a",
     "name": "SNT - Eventos (Fabric)",
-    "description": "Coleção completa de endpoints da API SNT-Fabric (Contrato v1.4, Fase 2 & TCC 2 — CEFET/RJ). Inclui ingestão de movimentações com HMAC, consultas públicas do World State, rotas de auditoria na blockchain e suíte de testes de regras de integridade.",
+    "description": "Coleção completa de endpoints da API SNT-Fabric (Contrato v1.5, Fase 2 & TCC 2 — CEFET/RJ). Inclui ingestão de movimentações com HMAC, consultas públicas do World State (incluindo GET /cets), todas as rotas de auditoria na blockchain (JSON e bytes .pb) e suíte de testes de regras de integridade.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -376,7 +376,7 @@
       "name": "3. Consultas Públicas (World State)",
       "item": [
         {
-          "name": "1. Lista de Espera Atual (GET /lista)",
+          "name": "1. Lista de Espera na Data (GET /lista?data=...)",
           "event": [
             {
               "listen": "test",
@@ -401,11 +401,18 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/lista",
+              "raw": "{{baseUrl}}/lista?data=2026-05-04",
               "host": ["{{baseUrl}}"],
-              "path": ["lista"]
+              "path": ["lista"],
+              "query": [
+                {
+                  "key": "data",
+                  "value": "2026-05-04",
+                  "description": "Data de corte obrigatória no formato AAAA-MM-DD ou ISO 8601"
+                }
+              ]
             },
-            "description": "Retorna o estado consolidado da lista de espera na data atual (posição calculada deterministicamente por tempo de espera no ledger)."
+            "description": "Retorna o estado consolidado da lista de espera na data informada (posição calculada deterministicamente por tempo de espera no ledger)."
           },
           "response": []
         },
@@ -520,6 +527,39 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "5. CETs Credenciadas Ativas (GET /cets)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista de CETs ativas', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('totalCets');",
+                  "  pm.expect(json).to.have.property('cets');",
+                  "  pm.expect(Array.isArray(json.cets)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/cets",
+              "host": ["{{baseUrl}}"],
+              "path": ["cets"]
+            },
+            "description": "Lista as CETs ativas credenciadas no ledger pelo administrador do SNT (usada pelo Portal Público para preencher o filtro de CETs)."
+          },
+          "response": []
         }
       ]
     },
@@ -554,7 +594,34 @@
           "response": []
         },
         {
-          "name": "2. Bloco da Transação em JSON (GET /fabric/transacoes/:txId/bloco)",
+          "name": "2. Bytes Originais da Transação (GET /fabric/transacoes/:txId/bruto)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200, 404 ou 503', function () {",
+                  "  pm.expect([200, 404, 503]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fabric/transacoes/{{txIdExemplo}}/bruto",
+              "host": ["{{baseUrl}}"],
+              "path": ["fabric", "transacoes", "{{txIdExemplo}}", "bruto"]
+            },
+            "description": "Retorna o arquivo protobuf bruto (.pb) da transação para auditoria independente com configtxlator proto_decode."
+          },
+          "response": []
+        },
+        {
+          "name": "3. Bloco da Transação em JSON (GET /fabric/transacoes/:txId/bloco)",
           "event": [
             {
               "listen": "test",
@@ -580,7 +647,7 @@
           "response": []
         },
         {
-          "name": "3. Bloco por Número (GET /fabric/blocos/:numero)",
+          "name": "4. Bloco por Número (GET /fabric/blocos/:numero)",
           "event": [
             {
               "listen": "test",
@@ -606,7 +673,34 @@
           "response": []
         },
         {
-          "name": "4. Informações do Canal (GET /fabric/canal)",
+          "name": "5. Bytes Originais do Bloco (GET /fabric/blocos/:numero/bruto)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200, 404 ou 503', function () {",
+                  "  pm.expect([200, 404, 503]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fabric/blocos/1/bruto",
+              "host": ["{{baseUrl}}"],
+              "path": ["fabric", "blocos", "1", "bruto"]
+            },
+            "description": "Retorna o bloco bruto (.pb) para decodificação externa via configtxlator proto_decode --type common.Block."
+          },
+          "response": []
+        },
+        {
+          "name": "6. Informações do Canal (GET /fabric/canal)",
           "event": [
             {
               "listen": "test",
@@ -694,7 +788,8 @@
                   "});",
                   "pm.test('Codigo CET_NAO_AUTORIZADA retornado', function () {",
                   "  const json = pm.response.json();",
-                  "  pm.expect(json.erro).to.include('Nao autorizado');",
+                  "  pm.expect(json.erro).to.eql('Acesso proibido');",
+                  "  pm.expect(json.mensagem).to.include('CET_NAO_AUTORIZADA');",
                   "});"
                 ]
               }
@@ -888,7 +983,7 @@
                   "});",
                   "pm.test('Erro rejeita campos desconhecidos', function () {",
                   "  const json = pm.response.json();",
-                  "  pm.expect(json.detalhes.some(d => d.includes('campos nao permitidos'))).to.be.true;",
+                  "  pm.expect(json.detalhes.some(d => d.includes('campo desconhecido ou proibido'))).to.be.true;",
                   "});"
                 ]
               }

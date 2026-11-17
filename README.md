@@ -19,9 +19,17 @@ Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **CEFET/RJ
 - **Rede Permissionada:** Três organizações consorciadas no canal `lista-espera`: CetRjMSP (CET-RJ), CetSpMSP (CET-SP) e SntMSP (SNT Nacional como auditor), num orderer da organização de infraestrutura do CEFET (CefetMSP).
 - **Privacidade e LGPD:** Pacientes identificados exclusivamente por pseudônimos criptográficos (HMAC-SHA256). Dados pessoais sensíveis não trafegam e não são gravados na blockchain.
 - **Consultas Temporais Determinísticas:** Reconstrução do estado exato da lista e da posição do paciente em qualquer data passada via consultas de histórico.
-- **Portal de Auditoria e Transparência:** Interface web com auditoria temporal, filtro por CET (CET-RJ e CET-SP), filtro por órgão, busca direta por RGCT ou pseudônimo e botão de cópia rápida.
-- **Política de Endosso:** Transações submetidas pelas CETs exigem validação e endosso mandatório do SNT (`AND('SntMSP.peer', OR('CetRjMSP.peer','CetSpMSP.peer'))`).
+- **Portal de Auditoria e Transparência:** Interface web com auditoria temporal, filtro dinâmico por CET (`GET /cets`), filtro por órgão, busca direta por RGCT ou pseudônimo e botão de cópia rápida.
+- **Governança de CETs no Ledger:** O administrador do SNT (`Admin@snt`) credencia e descredencia organizações CET diretamente na blockchain (`CredenciarCet` / `DescredenciarCet`), sem alterar código-fonte.
+- **Política de Endosso:** Transações de gravação exigem validação e endosso mandatório do SNT e de uma CET configurada em `POLITICA_ENDOSSO` (inicialmente `AND('SntMSP.peer', OR('CetRjMSP.peer','CetSpMSP.peer'))`).
 - **Integração Não-Invasiva:** Atua como camada auxiliar receptora das movimentações já registradas pelo sistema legado do SNT.
+
+### Modelo de Domínio, Fila por Órgão e LGPD
+
+- **Listas separadas por órgão (v1.4):** Suporta `RIM`, `FIGADO`, `CORACAO`, `PULMAO`, `PANCREAS` e `CORNEA`. O paciente pertence ao órgão da sua `INCLUSAO` e a posição é calculada apenas dentro da fila desse órgão.
+- **Posição determinística por tempo de espera:** Apenas pacientes `ATIVO` recebem posição (`1º`, `2º`, ...), ordenada pela `dataInclusao` (desempate lexicográfico pelo `idEventoOrigem` da inclusão). Pacientes `SUSPENSO` ficam com `posicao: null`, mas mantêm sua `dataInclusao` original e retornam à posição natural na `REATIVACAO`. Pacientes `REMOVIDO` (`transplante` ou `obito`) saem definitivamente e não aceitam novos eventos. *(Na PoC, a posição audita antiguidade e integridade da fila; critérios clínicos e compatibilidade biológica continuam sob responsabilidade do SNT.)*
+- **Pseudonimização e Whitelist (LGPD):** Identificadores reais (CPF/RGCT) são convertidos previamente via `HMAC-SHA256` em 64 caracteres hexadecimais minúsculos. Tanto a API quanto o chaincode rejeitam campos extras fora do contrato (`nomeReal`, `cpf`, `posicao`, etc.).
+- **Chaves no World State (CouchDB):** `PAC#<pseudonimo>` (estado atual do paciente), `PAC#<pseudonimo>#<idEventoOrigem>` (evento imutável), `EVT#<idEventoOrigem>` (marcador de idempotência), `CET#<mspId>` (cadastro ativo/inativo da CET) e `SIGLA#<sigla>` (unicidade de sigla ativa).
 
 ---
 
@@ -63,7 +71,7 @@ tcc-fabric-network/
 
 | Módulo | Descrição | Responsável |
 |---|---|---|
-| Rede Fabric (`lista-espera`) | Topologia da rede com 3 organizações, peers, orderer Raft e Fabric CA | Vinicius Maçulo |
+| Rede Fabric (`lista-espera`) | Topologia base com 3 organizações (`cetrj`, `cetsp`, `snt`), peers, orderer Raft e Fabric CA, além da entrada/saída dinâmica de organizações | Vinicius Maçulo |
 | Chaincode `movimentacao` | Smart contract para validação de autoria e persistência no CouchDB | Vinicius Maçulo |
 | API REST Central | Ingestão de eventos, autenticação de CETs e interface com o gateway Fabric | Kevin Perrout |
 | Simulador do SNT | Geração de cenários de movimentação e envio com validação de idempotência | Kevin Perrout |
@@ -135,7 +143,7 @@ docker compose down
 
 Por padrão a API executa com o chaincode em memória para testes (`fabricTestes.ts`). Para gravar e consultar na rede Hyperledger Fabric real, a rede e a aplicação podem ficar em máquinas separadas (é o caso do CEFET) ou na mesma máquina. A aplicação só precisa alcançar as portas dos peers (7051, 9051 e 11051) na máquina da rede.
 
-**1. Na máquina da rede:** rede no ar, chaincode instalado e os certificados que a aplicação precisa (ver `rede/README.md`).
+**1. Na máquina da rede:** rede no ar, chaincode instalado, CETs credenciadas pelo administrador do SNT e os certificados que a aplicação precisa (ver `rede/README.md`).
 
 ```bash
 rede/cefet/1-preparar-maquina.sh
@@ -145,6 +153,15 @@ rede/projeto/1-organizacoes.sh lista-espera
 rede/projeto/2-canal.sh lista-espera
 rede/projeto/3-peers.sh lista-espera
 rede/projeto/4-chaincode.sh lista-espera
+
+# Credenciar as CETs iniciais no ledger (restrito ao Admin do SNT, com endosso do SNT e de uma CET)
+eval "$(rede/projeto/identidade.sh lista-espera snt Admin)"
+for par in CetRjMSP:CET-RJ CetSpMSP:CET-SP; do
+  peer chaincode invoke -o orderer.cefet:7050 --tls --cafile $ORDERER_CA -C $CANAL -n movimentacao \
+    --peerAddresses peer0.snt:11051 --tlsRootCertFiles $P/organizacoes/snt/peers/peer0.snt/tls/ca.crt \
+    --peerAddresses peer0.cetrj:7051 --tlsRootCertFiles $P/organizacoes/cetrj/peers/peer0.cetrj/tls/ca.crt \
+    --waitForEvent -c "{\"function\":\"CredenciarCet\",\"Args\":[\"${par%%:*}\",\"${par##*:}\"]}"
+done
 
 # Só o User1 e o certificado de TLS do peer de cada organização, num arquivo
 rede/projeto/exportar-certificados.sh lista-espera
@@ -158,11 +175,11 @@ tar -xzf aplicacao-lista-espera.tar.gz -C ~/projetos/lista-espera
 rm aplicacao-lista-espera.tar.gz
 ```
 
-**3. Na máquina da aplicação, na raiz do repositório:** o arquivo `.env` com o IP da máquina da rede e os tokens das CETs.
+**3. Na máquina da aplicação, na raiz do repositório:** o arquivo `.env` com o IP da máquina da rede e os tokens das CETs (ou a variável `CETS` em JSON para incluir novas CETs sem alterar código).
 
 ```bash
 cp .env.exemplo .env
-nano .env        # IP_REDE e os dois tokens (gerados com: openssl rand -hex 32)
+nano .env        # IP_REDE, tokens (gerados com: openssl rand -hex 32) e, se houver CETs extras, CETS
 ```
 
 **4. API ligada à rede e simulador** (o segundo arquivo do Compose troca só o que muda):
@@ -173,6 +190,9 @@ docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d --build 
 # Conferir: o modo deve ser FABRIC_REAL
 curl http://localhost:3000/health
 
+# Conferir as CETs ativas credenciadas no ledger
+curl http://localhost:3000/cets
+
 # Enviar os 100 eventos do simulador para a rede (cada evento espera o bloco, cerca de 2 s)
 docker compose build simulador
 docker compose -f docker-compose.yml -f docker-compose.fabric.yml run --rm simulador
@@ -180,19 +200,73 @@ docker compose -f docker-compose.yml -f docker-compose.fabric.yml run --rm simul
 
 O `docker-compose.fabric.yml`:
 - aponta os nomes `peer0.cetrj`, `peer0.cetsp` e `peer0.snt` para o `IP_REDE` do `.env` (`extra_hosts`). O certificado TLS de cada peer foi emitido para esse nome;
-- exige os tokens das CETs no `.env`: com a rede real, os tokens de desenvolvimento não valem;
+- lê os tokens das CETs do `.env` (`TOKEN_CET_RJ`/`TOKEN_CET_SP` ou a lista JSON `CETS`): com a rede real, os tokens de desenvolvimento não valem;
 - monta a pasta `~/projetos/lista-espera/organizacoes` (certificados e chaves) **só para leitura**. Essa pasta fica fora do repositório e nunca vai para o Git;
 - sobe o `configtxlator` (imagem oficial `hyperledger/fabric-tools`), usado pelo botão "Ver na blockchain".
 
 Quem assina cada operação:
 
-| Operação | Identidade | Peer usado |
+| Operação | Identidade | Onde roda / Peer usado |
 |---|---|---|
-| `POST /eventos` com token da CET-RJ | `User1` da CetRjMSP (CET-RJ) | `peer0.cetrj`, endosso da CET-RJ e do SNT |
-| `POST /eventos` com token da CET-SP | `User1` da CetSpMSP (CET-SP) | `peer0.cetsp`, endosso da CET-SP e do SNT |
-| Consultas do portal e `/fabric/...` | `User1` da SntMSP (SNT) | `peer0.snt` |
+| `POST /eventos` com token de uma CET (`CET-RJ`, `CET-SP`, `CET-MG`, ...) | `User1` da respectiva CET (`CetRjMSP`, `CetSpMSP`, `CetMgMSP`...) | Máquina da API → `peer0.<org>`, endosso da CET e do SNT |
+| Consultas do portal (`GET /lista`, `/historico`, `/cets`) e `/fabric/...` | `User1` da `SntMSP` (`hf.Type = "client"`) | Máquina da API → `peer0.snt` |
+| `CredenciarCet` / `DescredenciarCet` (governança de CETs) | `Admin` da `SntMSP` (`hf.Type = "admin"`) | Somente terminal da máquina da rede → endosso do SNT e de uma CET |
+
+> **Separação de segurança:** a API (exposta na rede/internet) possui apenas os certificados `User1` exportados por `rede/projeto/exportar-certificados.sh` e **não tem rota** para credenciar ou descredenciar CETs. Somente o `Admin@snt`, cuja chave privada permanece restrita à máquina da rede Fabric, consegue alterar o cadastro de CETs no chaincode.
 
 Se a rede for derrubada e subida de novo, os certificados mudam: exporte e copie de novo (passos 1 e 2) e reinicie a API (`docker compose -f docker-compose.yml -f docker-compose.fabric.yml restart api`).
+
+### Credenciar, listar e descredenciar CETs (v1.5)
+
+Para incluir uma nova CET (ex.: **CET-MG**) sem editar nenhuma linha de código-fonte do chaincode, da API ou do portal:
+
+1. **Entrar no canal e na política de endosso (máquina da rede):**
+   * Acrescente a linha da nova organização em `ORGANIZACOES` no `rede/listagem-projetos/lista-espera.conf` (ex.: `cetmg|CetMgMSP|...`) e inclua `CetMgMSP.peer` na `POLITICA_ENDOSSO`.
+   * Rode em sequência (detalhes em `rede/README.md`):
+     ```bash
+     rede/projeto/1-organizacoes.sh lista-espera
+     rede/projeto/adicionar-organizacao.sh lista-espera cetmg
+     rede/projeto/3-peers.sh lista-espera
+     rede/projeto/4-chaincode.sh lista-espera
+     ```
+2. **Credenciar a CET no ledger (máquina da rede, como `Admin@snt`):**
+   ```bash
+   eval "$(rede/projeto/identidade.sh lista-espera snt Admin)"
+   peer chaincode invoke -o orderer.cefet:7050 --tls --cafile $ORDERER_CA -C $CANAL -n movimentacao \
+     --peerAddresses peer0.snt:11051 --tlsRootCertFiles $P/organizacoes/snt/peers/peer0.snt/tls/ca.crt \
+     --peerAddresses peer0.cetrj:7051 --tlsRootCertFiles $P/organizacoes/cetrj/peers/peer0.cetrj/tls/ca.crt \
+     --waitForEvent -c '{"function":"CredenciarCet","Args":["CetMgMSP","CET-MG"]}'
+   ```
+   *(Enquanto não for credenciada pelo `Admin@snt`, qualquer tentativa de envio pela `CET-MG` é recusada pelo chaincode com `403 CET_NAO_AUTORIZADA`.)*
+3. **Exportar os certificados atualizados (máquina da rede → máquina da aplicação):**
+   Rode `rede/projeto/exportar-certificados.sh lista-espera` na máquina da rede e extraia o novo `aplicacao-lista-espera.tar.gz` em `~/projetos/lista-espera` na máquina da aplicação.
+4. **Configurar a variável `CETS` no `.env` da aplicação e reiniciar a API:**
+   Na variável `CETS`, informe todas as CETs em JSON (para novas CETs, o `endpoint` pode apontar diretamente para `<IP_REDE>:<PORTA_PEER>`, sem precisar alterar `extra_hosts`):
+   ```env
+   CETS='[{"sigla":"CET-RJ","mspId":"CetRjMSP","dominio":"cetrj","endpoint":"peer0.cetrj:7051","token":"<TOKEN_RJ>"},{"sigla":"CET-SP","mspId":"CetSpMSP","dominio":"cetsp","endpoint":"peer0.cetsp:9051","token":"<TOKEN_SP>"},{"sigla":"CET-MG","mspId":"CetMgMSP","dominio":"cetmg","endpoint":"192.168.56.10:10051","token":"<TOKEN_MG>"}]'
+   ```
+   Reinicie a API:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.fabric.yml up -d api
+   ```
+   A partir desse momento, a `CET-MG` aparece automaticamente em `GET /cets` e no filtro de CETs do Portal, e já pode enviar movimentações em `POST /eventos`.
+
+**Para consultar todas as CETs registradas** (ativas e inativas no ledger):
+```bash
+eval "$(rede/projeto/identidade.sh lista-espera snt User1)"
+peer chaincode query -C $CANAL -n movimentacao -c '{"function":"ListarCets","Args":[]}'
+```
+*(Pela API pública, `GET /cets` retorna apenas as CETs com `ativa: true`.)*
+
+**Para descredenciar uma CET** (bloqueia novas gravações dela, inclusive para pacientes já incluídos anteriormente, mantendo todo o histórico na blockchain):
+```bash
+eval "$(rede/projeto/identidade.sh lista-espera snt Admin)"
+peer chaincode invoke -o orderer.cefet:7050 --tls --cafile $ORDERER_CA -C $CANAL -n movimentacao \
+  --peerAddresses peer0.snt:11051 --tlsRootCertFiles $P/organizacoes/snt/peers/peer0.snt/tls/ca.crt \
+  --peerAddresses peer0.cetrj:7051 --tlsRootCertFiles $P/organizacoes/cetrj/peers/peer0.cetrj/tls/ca.crt \
+  --waitForEvent -c '{"function":"DescredenciarCet","Args":["CetMgMSP"]}'
+```
+*(Opcionalmente, se quiser retirar a organização também do canal Fabric, veja `rede/projeto/remover-organizacao.sh` em `rede/README.md`.)*
 
 ### Botão "Ver na blockchain"
 
@@ -240,7 +314,7 @@ Para rodar os testes de integração de rotas:
 npm run test:rotas
 ```
 
-A coleção completa de requisições para o **Postman** (com 21 chamadas estruturadas em pastas e testes automatizados) está em `docs/postman_collection.json`.
+A coleção completa de requisições para o **Postman** (com 24 chamadas estruturadas em pastas e testes automatizados) está em `docs/postman_collection.json`.
 
 ### 2. Simulador do SNT
 
@@ -256,6 +330,27 @@ npm test
 npm start
 ```
 
+### 3. Chaincode `movimentacao` (testes unitários sem rede)
+
+```bash
+cd chaincode/movimentacao
+npm install
+
+# Executar testes unitários com ledger simulado em memória
+npm test
+
+# Compilar TypeScript para dist/
+npm run build
+```
+
+### 4. Teste de Concorrência
+
+Com a API em execução (`http://localhost:3000`), simula quatro operadores (`CET-RJ` e `CET-SP`) enviando requisições simultâneas, incluindo disputa sobre o mesmo paciente:
+
+```bash
+node testar-concorrencia.js
+```
+
 ---
 
 ## Endpoints da API
@@ -268,6 +363,7 @@ A especificação completa está documentada em `docs/contrato.md` e no Swagger 
 | `POST` | `/eventos` | `Bearer <token>` | Grava uma movimentação no ledger (retorna HTTP 201). Recusa duplicatas com HTTP 409 |
 | `GET` | `/pacientes/:pseudonimo/historico` | Aberto | Histórico de movimentações e status do paciente até data limite |
 | `GET` | `/lista?data=AAAA-MM-DD` | Aberto | Lista de pacientes ordenada na data informada |
+| `GET` | `/cets` | Aberto | Lista as CETs ativas credenciadas no ledger |
 | `GET` | `/fabric/transacoes/:txId` | Aberto | Transação como está no peer do SNT (JSON do `configtxlator`). Só com a rede real |
 | `GET` | `/fabric/transacoes/:txId/bloco` | Aberto | Bloco que contém a transação |
 | `GET` | `/fabric/transacoes/:txId/bruto` | Aberto | Bytes originais da transação (`.pb`) |
@@ -280,8 +376,8 @@ A especificação completa está documentada em `docs/contrato.md` e no Swagger 
 ## Segurança e Privacidade
 
 - **Dados Sintéticos:** Todos os eventos, pacientes e transações gerados no simulador são fictícios.
-- **Isolamento de Credenciais:** Certificados criptográficos, chaves privadas e arquivos de variáveis de ambiente (`.env`) são ignorados pelo controle de versão.
-- **Idempotência:** Requisições repetidas com o mesmo `idEventoOrigem` são rejeitadas com `409 Conflict`, evitando inconsistências decorrentes de falhas de rede.
+- **Isolamento de Credenciais:** Certificados criptográficos, chaves privadas e arquivos de variáveis de ambiente (`.env` e `rede/segredos.env`) são ignorados pelo controle de versão. As chaves administrativas (`Admin@...`) nunca saem da máquina da rede.
+- **Validação em Profundidade:** O chaincode confere sozinho todas as regras do contrato (independentemente da API) e devolve códigos padronizados: `400 DADOS_INVALIDOS` (formato, whitelist, datas inválidas ou órgão divergente), `403 CET_NAO_AUTORIZADA` (CET não credenciada, descredenciada ou sem permissão administrativa), `409 EVENTO_DUPLICADO` (idempotência de `idEventoOrigem`) e `422 TRANSICAO_INVALIDA` (transição de status, CET diferente da inclusão, sequência fora de ordem ou data retroativa).
 
 ---
 

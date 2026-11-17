@@ -110,3 +110,20 @@ rotasConsultas.get('/lista', async (req: Request, res: Response): Promise<void> 
     });
   }
 });
+
+// GET /cets - Lista as CETs ativas credenciadas no ledger
+rotasConsultas.get('/cets', async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const todas = await ledger.listarCets();
+    const ativas = todas.filter((c) => c.ativa);
+    res.status(200).json({
+      totalCets: ativas.length,
+      cets: ativas,
+    });
+  } catch (erro: any) {
+    res.status(erro.codigo === 'REDE_INDISPONIVEL' ? 503 : 500).json({
+      erro: 'Erro interno ao consultar CETs credenciadas',
+      mensagem: erro.message,
+    });
+  }
+});

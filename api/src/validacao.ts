@@ -1,11 +1,16 @@
-// Tipos fundamentais combinados no docs/contrato.md v1.4
+// Tipos fundamentais combinados no docs/contrato.md v1.5
 export type TipoEvento =
   | 'INCLUSAO'
   | 'SUSPENSAO'
   | 'REATIVACAO'
   | 'REMOCAO';
 
-export type CetOrigem = 'CET-RJ' | 'CET-SP';
+export type CetOrigem = string;
+export const FORMATO_CET = /^CET-[A-Z]{2}$/;
+
+export function cetValida(cet: any): cet is string {
+  return typeof cet === 'string' && FORMATO_CET.test(cet);
+}
 
 export type TipoOrgao =
   | 'RIM'
@@ -164,8 +169,8 @@ export function validarEvento(evento: any): string[] {
   }
 
   // 5. Central Estadual de Transplantes (CET)
-  if (evento.cet !== 'CET-RJ' && evento.cet !== 'CET-SP') {
-    problemas.push(`cet invalida: ${evento.cet}. Esperado: CET-RJ ou CET-SP`);
+  if (!cetValida(evento.cet)) {
+    problemas.push(`cet invalida: ${evento.cet}. Esperado formato CET-UF (ex: CET-RJ, CET-SP)`);
   }
 
   // 6. Órgão ou tecido da movimentação (contrato v1.4)

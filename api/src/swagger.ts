@@ -3,7 +3,7 @@ export const especificacaoSwagger = {
   openapi: '3.0.0',
   info: {
     title: 'API SNT-Fabric — Camada de Rastreabilidade e Auditoria',
-    version: '1.3.0',
+    version: '1.5.0',
     description: `
 **Trabalho de Conclusão de Curso (TCC 2) — Sistemas de Informação (CEFET/RJ)**  
 **Autores:** Kevin Perrout & Vinicius Maçulo  
@@ -14,7 +14,8 @@ O sistema oficial do SNT continua operando normalmente; quando uma movimentaçã
 o SNT dispara uma chamada HTTP para esta API, que valida as regras de negócio e persiste o evento 
 de forma imutável na rede blockchain **Hyperledger Fabric**.
 
-**Atualizações v1.3 & Fase 2:**
+**Atualizações v1.5:**
+- Credenciamento dinâmico de CETs no ledger pelo administrador do SNT e rota de consulta pública \`GET /cets\`.
 - Ligação da API à rede Hyperledger Fabric real (Fase 2) com chaveamento transparente via \`ledger.ts\`.
 - Novas rotas de auditoria e verificação direta na blockchain (\`/fabric/...\`) integradas ao \`qscc\` e \`configtxlator\`.
 - Regras de integridade estritas e códigos de erro oficiais (\`DADOS_INVALIDOS\`, \`CET_NAO_AUTORIZADA\`, \`EVENTO_DUPLICADO\`, \`TRANSICAO_INVALIDA\`).
@@ -241,6 +242,26 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
         },
       },
     },
+    '/cets': {
+      get: {
+        tags: ['Consultas Públicas'],
+        summary: 'Lista as CETs ativas credenciadas no ledger',
+        description: 'Consulta o cadastro de Centrais Estaduais de Transplantes credenciadas pelo administrador do SNT.',
+        responses: {
+          200: {
+            description: 'Lista de CETs ativas retornada com sucesso',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/CetsResposta' },
+              },
+            },
+          },
+          503: {
+            description: 'Serviço indisponível ou rede Fabric inalcançável',
+          },
+        },
+      },
+    },
     '/health': {
       get: {
         tags: ['Sistema'],
@@ -385,8 +406,8 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
           },
           cet: {
             type: 'string',
-            enum: ['CET-RJ', 'CET-SP'],
-            description: 'Central Estadual responsável pelo paciente',
+            pattern: '^CET-[A-Z]{2}$',
+            description: 'Central Estadual responsável pelo paciente (sigla CET-UF credenciada pelo SNT)',
             example: 'CET-RJ',
           },
           orgao: {
@@ -489,6 +510,24 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                 motivoRemocao: { type: 'string', nullable: true },
                 ultimoEvento: { type: 'string', example: 'SNT-EVT-0001' },
                 dataInclusao: { type: 'string', example: '2026-01-10T09:30:00.000Z' },
+              },
+            },
+          },
+        },
+      },
+      CetsResposta: {
+        type: 'object',
+        properties: {
+          totalCets: { type: 'integer', example: 2 },
+          cets: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                mspId: { type: 'string', example: 'CetRjMSP' },
+                sigla: { type: 'string', example: 'CET-RJ' },
+                ativa: { type: 'boolean', example: true },
+                atualizadoEm: { type: 'string', example: '2026-11-17T10:00:00.000Z' },
               },
             },
           },

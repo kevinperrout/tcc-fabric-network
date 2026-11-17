@@ -22,9 +22,11 @@ services:
     environment:
       - USAR_FABRIC_TESTES=false
       - USAR_FABRIC_FALSO=false
-      # Tokens das CETs: com a rede real, vêm do .env (os de desenvolvimento não valem)
-      - TOKEN_CET_RJ=${TOKEN_CET_RJ:?defina TOKEN_CET_RJ no .env (modelo em .env.exemplo)}
-      - TOKEN_CET_SP=${TOKEN_CET_SP:?defina TOKEN_CET_SP no .env (modelo em .env.exemplo)}
+      # Tokens das CETs: com a rede real, vêm do .env (os de desenvolvimento não valem).
+      # Se CETS (JSON) for definida no .env, ela substitui a lista padrão RJ/SP na API.
+      - CETS=${CETS:-}
+      - TOKEN_CET_RJ=${TOKEN_CET_RJ:-}
+      - TOKEN_CET_SP=${TOKEN_CET_SP:-}
       # Pasta "organizacoes" do projeto, montada dentro do contêiner (só leitura)
       - FABRIC_ORGANIZACOES_DIR=/fabric/organizations
       # Peer de cada organização: o nome aponta para a máquina da rede (extra_hosts abaixo)

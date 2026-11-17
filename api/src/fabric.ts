@@ -149,7 +149,10 @@ async function registrarMovimentacao(
   evento: Evento,
   cetAutenticada: string
 ): Promise<{ txId: string; timestamp: string }> {
-  const org = cetAutenticada === 'CET-SP' ? config.fabric.sp : config.fabric.rj;
+  const org = config.fabric.cets.find((c) => c.nome === cetAutenticada);
+  if (!org) {
+    throw novoErro('CET_NAO_AUTORIZADA', `CET ${cetAutenticada} nao configurada na API`);
+  }
   try {
     // 1. Proposta: pede o endosso da CET e do SNT (o que a politica de endosso exige)
     const proposta = contrato(org).newProposal('RegistrarMovimentacao', {
@@ -213,6 +216,10 @@ async function listaNaData(dataISO: string, orgaoFiltro?: string): Promise<any> 
   };
 }
 
+async function listarCets(): Promise<Array<{ mspId: string; sigla: string; ativa: boolean; atualizadoEm: string }>> {
+  return (await consultarComoSnt('ListarCets', [])) ?? [];
+}
+
 // ---------------------------------------------------------------------------
 // Consultas ao qscc (chaincode de sistema que ja vem em todo peer)
 // Devolvem os bytes originais (protobuf) guardados no ledger do peer do SNT.
@@ -235,6 +242,7 @@ export const fabric = {
   registrarMovimentacao,
   linhaDoTempo,
   listaNaData,
+  listarCets,
   // Transacao processada: o envelope assinado + o codigo de validacao
   transacaoPorId: (txId: string) => consultarQscc('GetTransactionByID', txId),
   // Bloco inteiro que contem a transacao

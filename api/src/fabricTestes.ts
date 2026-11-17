@@ -1,5 +1,6 @@
 import crypto from 'crypto';
-import { Evento, TipoEvento, TipoOrgao, FORMATO_PSEUDONIMO, FORMATO_ID_EVENTO } from './validacao';
+import { config } from './config';
+import { Evento, TipoEvento, TipoOrgao, FORMATO_PSEUDONIMO, FORMATO_ID_EVENTO, FORMATO_CET } from './validacao';
 
 // Estrutura de um evento ja registrado na blockchain (com txId e timestamp da gravacao)
 export interface EventoGravado extends Evento {
@@ -26,8 +27,10 @@ export class FabricTestes {
   // Armazena a lista de eventos de cada paciente
   private eventosPorPaciente = new Map<string, EventoGravado[]>();
 
+  private readonly iniciadoEm = new Date().toISOString();
+
   // Cria um erro no mesmo formato do chaincode real: a mensagem comeca com o codigo
-  // (contrato v1.4, secao 3.2) e o campo "codigo" ajuda a API a escolher o HTTP.
+  // (contrato v1.5, secao 3.2) e o campo "codigo" ajuda a API a escolher o HTTP.
   private erro(codigo: string, mensagem: string): Error {
     const e: any = new Error(`${codigo}: ${mensagem}`);
     e.codigo = codigo;
@@ -41,11 +44,15 @@ export class FabricTestes {
     cetAutenticada: string
   ): { txId: string; timestamp: string } {
     // 1. Formato (o chaincode confere de novo, sem depender da API)
-    if (!FORMATO_PSEUDONIMO.test(evento.paciente) || !FORMATO_ID_EVENTO.test(evento.idEventoOrigem)) {
-      throw this.erro('DADOS_INVALIDOS', 'paciente ou idEventoOrigem fora do formato do contrato');
+    if (!FORMATO_PSEUDONIMO.test(evento.paciente) || !FORMATO_ID_EVENTO.test(evento.idEventoOrigem) || !FORMATO_CET.test(evento.cet)) {
+      throw this.erro('DADOS_INVALIDOS', 'paciente, idEventoOrigem ou cet fora do formato do contrato');
     }
 
-    // 2. Confere se a CET que enviou a requisicao confere com a organizacao que assina
+    // 2. Confere se a CET esta credenciada na configuracao e corresponde a organizacao que assina
+    const cetCadastrada = config.fabric.cets.find((c) => c.nome === cetAutenticada);
+    if (!cetCadastrada) {
+      throw this.erro('CET_NAO_AUTORIZADA', `a organizacao ${cetAutenticada} nao esta credenciada como CET ativa`);
+    }
     if (evento.cet !== cetAutenticada) {
       throw this.erro(
         'CET_NAO_AUTORIZADA',
@@ -354,6 +361,16 @@ export class FabricTestes {
       dataInclusao,
       eventos: eventosFiltrados,
     };
+  }
+
+  // Lista as CETs configuradas simulando a funcao ListarCets do chaincode
+  public listarCets() {
+    return config.fabric.cets.map((c) => ({
+      mspId: c.mspId,
+      sigla: c.nome,
+      ativa: true,
+      atualizadoEm: this.iniciadoEm,
+    }));
   }
 
   // Metodo util para testes: limpa a memoria
