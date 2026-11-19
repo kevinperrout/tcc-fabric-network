@@ -16,7 +16,7 @@ test('validarEvento deve aceitar um evento correto do contrato v1.4', () => {
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
     orgao: 'RIM',
-    dataOcorrencia: '2026-03-15T10:00:00.000Z',
+    dataOcorrencia: '2026-10-15T10:00:00.000Z',
     sequencia: 1,
   };
 
@@ -30,7 +30,7 @@ test('validarEvento deve recusar orgao invalido ou ausente', () => {
     paciente: PAC_A,
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
-    dataOcorrencia: '2026-03-15T10:00:00.000Z',
+    dataOcorrencia: '2026-10-15T10:00:00.000Z',
     sequencia: 1,
   };
   const prob1 = validarEvento(eventoSemOrgao);
@@ -51,7 +51,7 @@ test('validarEvento deve recusar campos fora do contrato (ex: nomeReal, posicao)
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
     orgao: 'RIM',
-    dataOcorrencia: '2026-03-15T10:00:00.000Z',
+    dataOcorrencia: '2026-10-15T10:00:00.000Z',
     sequencia: 1,
     nomeReal: 'João da Silva', // Quebra de LGPD!
     posicao: 1, // Descontinuado na v1.2
@@ -70,7 +70,7 @@ test('validarEvento deve descontinuar MUDANCA_POSICAO', () => {
     tipo: 'MUDANCA_POSICAO',
     cet: 'CET-SP',
     orgao: 'RIM',
-    dataOcorrencia: '2026-03-16T10:00:00.000Z',
+    dataOcorrencia: '2026-10-16T10:00:00.000Z',
     sequencia: 2,
   };
 
@@ -89,13 +89,13 @@ test('validarDataIsoUtc deve recusar datas impossiveis e formatos quebrados (sem
   assert.equal(res2.valida, false);
 
   // Formato valido normalizado
-  const res3 = validarDataIsoUtc('2026-03-15T10:00:00Z');
+  const res3 = validarDataIsoUtc('2026-10-15T10:00:00Z');
   assert.equal(res3.valida, true);
-  assert.equal(res3.normalizada, '2026-03-15T10:00:00.000Z');
+  assert.equal(res3.normalizada, '2026-10-15T10:00:00.000Z');
 });
 
 test('validarDataConsulta deve validar queries como /lista?data=...', () => {
-  assert.equal(validarDataConsulta('2026-03-15').valida, true);
+  assert.equal(validarDataConsulta('2026-10-15').valida, true);
   assert.equal(validarDataConsulta('abc').valida, false);
   assert.equal(validarDataConsulta('2026-02-30').valida, false);
 });
@@ -111,7 +111,7 @@ test('FabricTestes v1.4 deve calcular posicao por tempo de espera deterministica
       tipo: 'INCLUSAO',
       cet: 'CET-RJ',
       orgao: 'RIM',
-      dataOcorrencia: '2026-01-10T10:00:00.000Z',
+      dataOcorrencia: '2026-08-10T10:00:00.000Z',
       sequencia: 1,
     },
     'CET-RJ'
@@ -125,7 +125,7 @@ test('FabricTestes v1.4 deve calcular posicao por tempo de espera deterministica
       tipo: 'INCLUSAO',
       cet: 'CET-SP',
       orgao: 'RIM',
-      dataOcorrencia: '2026-01-20T10:00:00.000Z',
+      dataOcorrencia: '2026-08-20T10:00:00.000Z',
       sequencia: 1,
     },
     'CET-SP'
@@ -139,14 +139,14 @@ test('FabricTestes v1.4 deve calcular posicao por tempo de espera deterministica
       tipo: 'INCLUSAO',
       cet: 'CET-RJ',
       orgao: 'FIGADO',
-      dataOcorrencia: '2026-01-15T10:00:00.000Z',
+      dataOcorrencia: '2026-08-15T10:00:00.000Z',
       sequencia: 1,
     },
     'CET-RJ'
   );
 
-  // Consulta lista em 2026-02-01: Paciente A em 1º de RIM, Paciente B em 2º de RIM, Paciente C em 1º de FIGADO!
-  const lista1 = fabric.listaNaData('2026-02-01');
+  // Consulta lista em 2026-09-01: Paciente A em 1º de RIM, Paciente B em 2º de RIM, Paciente C em 1º de FIGADO!
+  const lista1 = fabric.listaNaData('2026-09-01');
   const pA = lista1.pacientes.find((p) => p.paciente === PAC_A);
   const pB = lista1.pacientes.find((p) => p.paciente === PAC_B);
   const pC = lista1.pacientes.find((p) => p.paciente === PAC_C);
@@ -159,12 +159,12 @@ test('FabricTestes v1.4 deve calcular posicao por tempo de espera deterministica
   assert.equal(pC?.orgao, 'FIGADO');
 
   // Filtro por orgao RIM
-  const listaRim = fabric.listaNaData('2026-02-01', 'RIM');
+  const listaRim = fabric.listaNaData('2026-09-01', 'RIM');
   assert.equal(listaRim.totalPacientes, 2);
   assert.ok(listaRim.pacientes.every((p) => p.orgao === 'RIM'));
 
   // Filtro por orgao FIGADO
-  const listaFigado = fabric.listaNaData('2026-02-01', 'FIGADO');
+  const listaFigado = fabric.listaNaData('2026-09-01', 'FIGADO');
   assert.equal(listaFigado.totalPacientes, 1);
   assert.equal(listaFigado.pacientes[0].paciente, PAC_C);
   assert.equal(listaFigado.pacientes[0].posicao, 1);
@@ -177,14 +177,14 @@ test('FabricTestes v1.4 deve calcular posicao por tempo de espera deterministica
       tipo: 'SUSPENSAO',
       cet: 'CET-RJ',
       orgao: 'RIM',
-      dataOcorrencia: '2026-02-10T10:00:00.000Z',
+      dataOcorrencia: '2026-09-10T10:00:00.000Z',
       sequencia: 2,
     },
     'CET-RJ'
   );
 
-  // Consulta lista em 2026-02-15: Paciente B sobe para 1º de RIM, Paciente A fica com posicao null
-  const lista2 = fabric.listaNaData('2026-02-15');
+  // Consulta lista em 2026-09-15: Paciente B sobe para 1º de RIM, Paciente A fica com posicao null
+  const lista2 = fabric.listaNaData('2026-09-15');
   const pB2 = lista2.pacientes.find((p) => p.paciente === PAC_B);
   const pA2 = lista2.pacientes.find((p) => p.paciente === PAC_A);
   assert.equal(pB2?.posicao, 1);
@@ -199,14 +199,14 @@ test('FabricTestes v1.4 deve calcular posicao por tempo de espera deterministica
       tipo: 'REATIVACAO',
       cet: 'CET-RJ',
       orgao: 'RIM',
-      dataOcorrencia: '2026-02-20T10:00:00.000Z',
+      dataOcorrencia: '2026-09-20T10:00:00.000Z',
       sequencia: 3,
     },
     'CET-RJ'
   );
 
-  // Consulta lista em 2026-02-25: Paciente A volta a ser 1º de RIM pela sua dataInclusao original!
-  const lista3 = fabric.listaNaData('2026-02-25');
+  // Consulta lista em 2026-09-25: Paciente A volta a ser 1º de RIM pela sua dataInclusao original!
+  const lista3 = fabric.listaNaData('2026-09-25');
   const pA3 = lista3.pacientes.find((p) => p.paciente === PAC_A);
   const pB3 = lista3.pacientes.find((p) => p.paciente === PAC_B);
   assert.equal(pA3?.posicao, 1);
@@ -221,7 +221,7 @@ test('FabricTestes deve recusar evento se CET do token for diferente da CET do e
     tipo: 'INCLUSAO' as const,
     cet: 'CET-SP' as const,
     orgao: 'RIM' as const,
-    dataOcorrencia: '2026-03-15T10:00:00.000Z',
+    dataOcorrencia: '2026-10-15T10:00:00.000Z',
     sequencia: 1,
   };
 
@@ -242,7 +242,7 @@ test('validarEvento deve recusar pseudonimo fora do formato (ex: nome real no ca
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
     orgao: 'RIM',
-    dataOcorrencia: '2026-03-15T10:00:00.000Z',
+    dataOcorrencia: '2026-10-15T10:00:00.000Z',
     sequencia: 1,
   };
   const problemas = validarEvento(evento);
@@ -260,7 +260,7 @@ test('validarEvento deve recusar idEventoOrigem com caracteres fora do formato',
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
     orgao: 'RIM',
-    dataOcorrencia: '2026-03-15T10:00:00.000Z',
+    dataOcorrencia: '2026-10-15T10:00:00.000Z',
     sequencia: 1,
   };
   const problemas = validarEvento(evento);
@@ -279,7 +279,7 @@ function eventoA(campos: Partial<Evento>): Evento {
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
     orgao: 'RIM',
-    dataOcorrencia: '2026-01-10T10:00:00.000Z',
+    dataOcorrencia: '2026-08-10T10:00:00.000Z',
     sequencia: 1,
     ...campos,
   };
@@ -303,36 +303,36 @@ test('FabricTestes deve recusar transicoes impossiveis e nada depois da REMOCAO'
   fabric.registrarMovimentacao(eventoA({}), 'CET-RJ');
 
   // REATIVACAO de quem esta ATIVO
-  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0101', tipo: 'REATIVACAO', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
+  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0101', tipo: 'REATIVACAO', sequencia: 2, dataOcorrencia: '2026-08-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
   // Segunda INCLUSAO do mesmo paciente
-  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0102', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
+  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0102', sequencia: 2, dataOcorrencia: '2026-08-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
 
   // REMOCAO valida e depois mais um evento
-  fabric.registrarMovimentacao(eventoA({ idEventoOrigem: 'SNT-0103', tipo: 'REMOCAO', motivo: 'transplante', sequencia: 2, dataOcorrencia: '2026-01-12T10:00:00.000Z' }), 'CET-RJ');
-  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0104', tipo: 'SUSPENSAO', sequencia: 3, dataOcorrencia: '2026-01-13T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
+  fabric.registrarMovimentacao(eventoA({ idEventoOrigem: 'SNT-0103', tipo: 'REMOCAO', motivo: 'transplante', sequencia: 2, dataOcorrencia: '2026-08-12T10:00:00.000Z' }), 'CET-RJ');
+  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0104', tipo: 'SUSPENSAO', sequencia: 3, dataOcorrencia: '2026-08-13T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
 });
 
 test('FabricTestes deve recusar evento de CET diferente da que fez a inclusao', () => {
   const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({}), 'CET-RJ');
   // CET-SP tentando suspender paciente da CET-RJ (token e evento da CET-SP)
-  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0105', tipo: 'SUSPENSAO', cet: 'CET-SP', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
+  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0105', tipo: 'SUSPENSAO', cet: 'CET-SP', sequencia: 2, dataOcorrencia: '2026-08-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
 });
 
 test('FabricTestes deve recusar sequencia pulada e data voltando no tempo', () => {
   const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({}), 'CET-RJ');
   // Sequencia 3 sem a 2
-  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0106', tipo: 'SUSPENSAO', sequencia: 3, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
+  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0106', tipo: 'SUSPENSAO', sequencia: 3, dataOcorrencia: '2026-08-11T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
   // Data anterior a da inclusao
-  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0107', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-01-09T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
+  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0107', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-08-09T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
 });
 
 test('FabricTestes deve recusar orgao diferente do cadastrado na inclusao (Regra 8)', () => {
   const fabric = new FabricTestes();
   fabric.registrarMovimentacao(eventoA({ orgao: 'RIM' }), 'CET-RJ');
   // Tentando suspender com orgao FIGADO
-  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0108', tipo: 'SUSPENSAO', orgao: 'FIGADO', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }), 'DADOS_INVALIDOS');
+  recusaCom(fabric, eventoA({ idEventoOrigem: 'SNT-0108', tipo: 'SUSPENSAO', orgao: 'FIGADO', sequencia: 2, dataOcorrencia: '2026-08-11T10:00:00.000Z' }), 'DADOS_INVALIDOS');
 });
 
 test('FabricTestes deve recusar duplicado com o codigo EVENTO_DUPLICADO na mensagem', () => {
@@ -349,7 +349,7 @@ test('validarEvento aceita qualquer CET-UF valida e recusa siglas fora do padrao
       tipo: 'INCLUSAO',
       cet: 'CET-MG',
       orgao: 'RIM',
-      dataOcorrencia: '2026-03-15T10:00:00.000Z',
+      dataOcorrencia: '2026-10-15T10:00:00.000Z',
       sequencia: 1,
     }).length,
     0
@@ -362,7 +362,7 @@ test('validarEvento aceita qualquer CET-UF valida e recusa siglas fora do padrao
       tipo: 'INCLUSAO',
       cet: invalida,
       orgao: 'RIM',
-      dataOcorrencia: '2026-03-15T10:00:00.000Z',
+      dataOcorrencia: '2026-10-15T10:00:00.000Z',
       sequencia: 1,
     });
     assert.ok(problemas.some((p) => p.includes('cet invalida')));

@@ -116,10 +116,10 @@ export const FORMATO_PSEUDONIMO = /^[0-9a-f]{64}$/;
 // idEventoOrigem: só letras, números e hífen, até 64 caracteres (ex: SNT-EVT-0001).
 export const FORMATO_ID_EVENTO = /^[A-Za-z0-9-]{1,64}$/;
 
-// Data sempre no formato completo, com milissegundos e em UTC: 2026-03-15T13:42:00.000Z
+// Data sempre no formato completo, com milissegundos e em UTC: 2026-10-15T13:42:00.000Z
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
-// Data só com o dia: 2026-03-15 (usada nas consultas)
+// Data só com o dia: 2026-10-15 (usada nas consultas)
 const FORMATO_DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 // Sigla de CET no formato CET-UF (ex.: CET-RJ, CET-SP, CET-MG)
@@ -348,7 +348,7 @@ export const SEM_LIMITE = '9999-12-31T23:59:59.999Z';
 
 // Converte a data recebida na consulta para o limite usado nas comparações:
 //   ""            -> sem limite
-//   "2026-03-15"  -> "2026-03-15T23:59:59.999Z" (o dia inteiro)
+//   "2026-10-15"  -> "2026-10-15T23:59:59.999Z" (o dia inteiro)
 //   data completa -> ela mesma
 export function limiteDaConsulta(dataISO: string): string {
   if (dataISO === '') {

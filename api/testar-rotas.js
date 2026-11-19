@@ -54,7 +54,7 @@ async function testar() {
     tipo: 'INCLUSAO',
     orgao: 'RIM',
     cet: 'CET-RJ',
-    dataOcorrencia: '2026-03-01T10:00:00.000Z',
+    dataOcorrencia: '2026-10-01T10:00:00.000Z',
     sequencia: 1,
   };
   const resEvento1 = await fetch(`${baseUrl}/eventos`, {
@@ -85,7 +85,7 @@ async function testar() {
     tipo: 'SUSPENSAO',
     orgao: 'RIM',
     cet: 'CET-RJ',
-    dataOcorrencia: '2026-03-10T14:30:00.000Z',
+    dataOcorrencia: '2026-10-10T14:30:00.000Z',
     sequencia: 2,
   };
   const resEvento2 = await fetch(`${baseUrl}/eventos`, {
@@ -105,7 +105,7 @@ async function testar() {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${tokenRj}`,
     },
-    body: JSON.stringify({ ...evento2, idEventoOrigem: 'SNT-000103', sequencia: 3, dataOcorrencia: '2026-03-11T09:00:00.000Z' }),
+    body: JSON.stringify({ ...evento2, idEventoOrigem: 'SNT-000103', sequencia: 3, dataOcorrencia: '2026-10-11T09:00:00.000Z' }),
   });
   console.log('Status:', resTransicao.status, await resTransicao.json());
 
@@ -121,12 +121,12 @@ async function testar() {
   const resDataInvalidaQuery = await fetch(`${baseUrl}/lista?data=abc`);
   console.log('Status:', resDataInvalidaQuery.status, await resDataInvalidaQuery.json());
 
-  console.log('\n--- 10. Testando GET /lista?data=2026-03-05&orgao=RIM ---');
-  const resListaPassada = await fetch(`${baseUrl}/lista?data=2026-03-05&orgao=RIM`);
+  console.log('\n--- 10. Testando GET /lista?data=2026-10-05&orgao=RIM ---');
+  const resListaPassada = await fetch(`${baseUrl}/lista?data=2026-10-05&orgao=RIM`);
   console.log('Status:', resListaPassada.status, JSON.stringify(await resListaPassada.json(), null, 2));
 
-  console.log('\n--- 11. Testando GET /lista?data=2026-03-15&orgao=CORACAO (esperado vazia) ---');
-  const resListaCoracao = await fetch(`${baseUrl}/lista?data=2026-03-15&orgao=CORACAO`);
+  console.log('\n--- 11. Testando GET /lista?data=2026-10-15&orgao=CORACAO (esperado vazia) ---');
+  const resListaCoracao = await fetch(`${baseUrl}/lista?data=2026-10-15&orgao=CORACAO`);
   console.log('Status:', resListaCoracao.status, JSON.stringify(await resListaCoracao.json(), null, 2));
 
   console.log('\n--- 12. Testando GET /cets ---');

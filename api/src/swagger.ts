@@ -77,7 +77,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                     tipo: 'INCLUSAO',
                     cet: 'CET-RJ',
                     orgao: 'RIM',
-                    dataOcorrencia: '2026-03-01T10:00:00.000Z',
+                    dataOcorrencia: '2026-10-01T10:00:00.000Z',
                     sequencia: 1,
                   },
                 },
@@ -89,7 +89,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                     tipo: 'SUSPENSAO',
                     cet: 'CET-RJ',
                     orgao: 'RIM',
-                    dataOcorrencia: '2026-03-10T14:30:00.000Z',
+                    dataOcorrencia: '2026-10-10T14:30:00.000Z',
                     sequencia: 2,
                   },
                 },
@@ -101,7 +101,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                     tipo: 'REMOCAO',
                     cet: 'CET-RJ',
                     orgao: 'RIM',
-                    dataOcorrencia: '2026-03-15T08:00:00.000Z',
+                    dataOcorrencia: '2026-10-15T08:00:00.000Z',
                     sequencia: 3,
                     motivo: 'transplante',
                   },
@@ -165,7 +165,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             required: false,
             description: 'Data limite para reconstrução do estado histórico (formato AAAA-MM-DD)',
             schema: { type: 'string' },
-            example: '2026-03-15',
+            example: '2026-10-15',
           },
         ],
         responses: {
@@ -208,7 +208,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             required: true,
             description: 'Data de corte para reconstrução (formato AAAA-MM-DD)',
             schema: { type: 'string' },
-            example: '2026-03-15',
+            example: '2026-10-15',
           },
           {
             name: 'orgao',
@@ -420,7 +420,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
             type: 'string',
             format: 'date-time',
             description: 'Data e hora da ocorrência no SNT em ISO 8601 UTC estrito (terminando em Z)',
-            example: '2026-03-01T10:00:00.000Z',
+            example: '2026-10-01T10:00:00.000Z',
           },
           sequencia: {
             type: 'integer',
@@ -467,7 +467,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
           },
           posicaoNaData: { type: 'integer', nullable: true, example: 1 },
           motivoRemocao: { type: 'string', nullable: true, example: null },
-          dataInclusao: { type: 'string', example: '2026-01-10T09:30:00.000Z' },
+          dataInclusao: { type: 'string', example: '2026-08-10T09:30:00.000Z' },
           eventos: {
             type: 'array',
             items: {
@@ -489,7 +489,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
       ListaResposta: {
         type: 'object',
         properties: {
-          dataConsulta: { type: 'string', example: '2026-03-15' },
+          dataConsulta: { type: 'string', example: '2026-10-15' },
           orgaoFiltro: {
             type: 'string',
             nullable: true,
@@ -509,7 +509,7 @@ Recebe uma movimentação de paciente gerada pelo SNT e grava na blockchain util
                 posicao: { type: 'integer', nullable: true, example: 1 },
                 motivoRemocao: { type: 'string', nullable: true },
                 ultimoEvento: { type: 'string', example: 'SNT-EVT-0001' },
-                dataInclusao: { type: 'string', example: '2026-01-10T09:30:00.000Z' },
+                dataInclusao: { type: 'string', example: '2026-08-10T09:30:00.000Z' },
               },
             },
           },

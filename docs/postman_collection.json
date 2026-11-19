@@ -83,7 +83,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-10-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -267,7 +267,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-SUSP-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"SUSPENSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-25T14:30:00.000Z\",\n  \"sequencia\": 2\n}",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-SUSP-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"SUSPENSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-10-25T14:30:00.000Z\",\n  \"sequencia\": 2\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -311,7 +311,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-REAT-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REATIVACAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-04-01T09:00:00.000Z\",\n  \"sequencia\": 3\n}",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-REAT-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REATIVACAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-11-01T09:00:00.000Z\",\n  \"sequencia\": 3\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -355,7 +355,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-REM-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REMOCAO\",\n  \"motivo\": \"transplante\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-04-10T11:00:00.000Z\",\n  \"sequencia\": 4\n}",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-REM-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REMOCAO\",\n  \"motivo\": \"transplante\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-11-10T11:00:00.000Z\",\n  \"sequencia\": 4\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -401,13 +401,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/lista?data=2026-05-04",
+              "raw": "{{baseUrl}}/lista?data=2026-11-18",
               "host": ["{{baseUrl}}"],
               "path": ["lista"],
               "query": [
                 {
                   "key": "data",
-                  "value": "2026-05-04",
+                  "value": "2026-11-18",
                   "description": "Data de corte obrigatória no formato AAAA-MM-DD ou ISO 8601"
                 }
               ]
@@ -429,7 +429,7 @@
                   "});",
                   "pm.test('Respeita filtros de orgao e data', function () {",
                   "  const json = pm.response.json();",
-                  "  pm.expect(json.dataConsulta).to.eql('2026-03-15');",
+                  "  pm.expect(json.dataConsulta).to.eql('2026-10-15');",
                   "  pm.expect(json.orgaoFiltro).to.eql('RIM');",
                   "  if (json.pacientes.length > 0) {",
                   "    pm.expect(json.pacientes.every(p => p.orgao === 'RIM')).to.be.true;",
@@ -443,13 +443,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/lista?data=2026-03-15&orgao=RIM",
+              "raw": "{{baseUrl}}/lista?data=2026-10-15&orgao=RIM",
               "host": ["{{baseUrl}}"],
               "path": ["lista"],
               "query": [
                 {
                   "key": "data",
-                  "value": "2026-03-15",
+                  "value": "2026-10-15",
                   "description": "Data de corte temporal retroativa"
                 },
                 {
@@ -514,13 +514,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/pacientes/{{exemploPseudonimo}}/historico?data=2026-03-15",
+              "raw": "{{baseUrl}}/pacientes/{{exemploPseudonimo}}/historico?data=2026-10-15",
               "host": ["{{baseUrl}}"],
               "path": ["pacientes", "{{exemploPseudonimo}}", "historico"],
               "query": [
                 {
                   "key": "data",
-                  "value": "2026-03-15",
+                  "value": "2026-10-15",
                   "description": "Recria o estado e traz apenas os eventos ocorridos até essa data"
                 }
               ]
@@ -760,7 +760,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idEventoOrigem\": \"SNT-0001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-15T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-0001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-10-15T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -809,7 +809,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idEventoOrigem\": \"SNT-0002\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-SP\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-15T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-0002\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-SP\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-10-15T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -858,7 +858,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-POSTMAN-001\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"INCLUSAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-10-20T10:00:00.000Z\",\n  \"sequencia\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -906,7 +906,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"idEventoOrigem\": \"SNT-TRANS-INV-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REATIVACAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-03-21T10:00:00.000Z\",\n  \"sequencia\": 2\n}",
+              "raw": "{\n  \"idEventoOrigem\": \"SNT-TRANS-INV-{{$timestamp}}\",\n  \"paciente\": \"{{pacienteFixo}}\",\n  \"tipo\": \"REATIVACAO\",\n  \"cet\": \"CET-RJ\",\n  \"orgao\": \"RIM\",\n  \"dataOcorrencia\": \"2026-10-21T10:00:00.000Z\",\n  \"sequencia\": 2\n}",
               "options": {
                 "raw": {
                   "language": "json"

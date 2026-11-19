@@ -15,22 +15,22 @@ const API_URL = (window.location.port === '3000')
 const EXEMPLOS_SIMULACAO = {
   C1_1: {
     pseudonimo: 'ddf53d50fbf26bc8584d5075b6ae9ec12093d0e6f43462f17eb82fd8511dc9ec',
-    dataSugerida: '2026-03-01',
+    dataSugerida: '2026-10-01',
     descricao: 'Cenário 1: Inclusão simples ativa (PACIENTE-SIM-C1-1)'
   },
   C2_1: {
     pseudonimo: '54c370ada040f4f1a983623cd7dc2a93d5fab4367d5ee9a69ae0eb49c75132ff',
-    dataSugerida: '2026-03-15',
+    dataSugerida: '2026-10-15',
     descricao: 'Cenário 2: Suspensão e Reativação clínica (PACIENTE-SIM-C2-1)'
   },
   C3A_1: {
     pseudonimo: 'f94bc29e2d0c258d13f51280204c27b3a4be6f7393bfaa265921f6290be81a83',
-    dataSugerida: '2026-04-01',
+    dataSugerida: '2026-11-01',
     descricao: 'Cenário 3: Acompanhamento prolongado com reavaliações (PACIENTE-SIM-C3A-1)'
   },
   C4A_1: {
     pseudonimo: '104f3929e8b7fbc4c56a1e9747c0323444a85f92b41c035852a967dedaaa3b8b',
-    dataSugerida: '2026-05-15',
+    dataSugerida: '2026-11-18',
     descricao: 'Cenário 4: Remoção definitiva por transplante (PACIENTE-SIM-C4A-1)'
   }
 };
@@ -57,7 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
   statusApiPronto = verificarStatusApi();
   carregarCetsDisponiveis();
   const inputDataLimite = document.getElementById('input-data-limite');
-  if (inputDataLimite) inputDataLimite.value = '2026-04-01';
+  if (inputDataLimite) inputDataLimite.value = '2026-11-01';
 });
 
 // Preenche o filtro de CETs dinamicamente a partir das CETs credenciadas (GET /cets)

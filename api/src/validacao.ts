@@ -79,7 +79,7 @@ export function validarDataIsoUtc(dataStr: any): { valida: boolean; normalizada?
   if (!regexIso.test(dataStr)) {
     return {
       valida: false,
-      motivo: 'formato deve ser ISO 8601 UTC estrito (ex: 2026-03-15T13:42:00.000Z)',
+      motivo: 'formato deve ser ISO 8601 UTC estrito (ex: 2026-10-15T13:42:00.000Z)',
     };
   }
 

@@ -22,7 +22,7 @@ O evento representa cada alteração na lista de espera enviada originalmente pe
   "tipo": "SUSPENSAO",
   "cet": "CET-RJ",
   "orgao": "RIM",
-  "dataOcorrencia": "2026-03-15T13:42:00.000Z",
+  "dataOcorrencia": "2026-10-15T13:42:00.000Z",
   "sequencia": 2,
   "motivo": null
 }
@@ -37,7 +37,7 @@ O evento representa cada alteração na lista de espera enviada originalmente pe
 | `tipo` | `string` | Sim | Tipo de movimentação. Valores aceitos: `INCLUSAO`, `SUSPENSAO`, `REATIVACAO`, `REMOCAO`. *(O tipo `MUDANCA_POSICAO` foi descontinuado na v1.2)*. |
 | `cet` | `string` | Sim | Identifica a CET responsável no formato `CET-UF` (`^CET-[A-Z]{2}$`, ex.: `"CET-RJ"`, `"CET-SP"`, `"CET-MG"`). Precisa estar credenciada como ativa no ledger pelo administrador do SNT. |
 | `orgao` | `string` | Sim | Tipo de órgão ou tecido ao qual a movimentação se refere. Valores permitidos: `"RIM"`, `"FIGADO"`, `"CORACAO"`, `"PULMAO"`, `"PANCREAS"`, `"CORNEA"`. O paciente pertence à lista do órgão registrado na `INCLUSAO`. |
-| `dataOcorrencia` | `string` | Sim | Timestamp no formato **ISO 8601 em UTC com milissegundos**, no padrão estrito `AAAA-MM-DDTHH:MM:SS.sssZ` (ex: `"2026-03-15T13:42:00.000Z"`). Rejeita datas impossíveis (sem rollover) e formatos incompletos. |
+| `dataOcorrencia` | `string` | Sim | Timestamp no formato **ISO 8601 em UTC com milissegundos**, no padrão estrito `AAAA-MM-DDTHH:MM:SS.sssZ` (ex: `"2026-10-15T13:42:00.000Z"`). Rejeita datas impossíveis (sem rollover) e formatos incompletos. |
 | `sequencia` | `number` | Sim | Inteiro sequencial das movimentações do paciente (1, 2, 3...). Permite auditar se houve perda de eventos anteriores. |
 | `motivo` | `string` | Condicional | Obrigatório apenas quando `tipo == "REMOCAO"`. Valores válidos: `"transplante"` ou `"obito"`. Em outros tipos, deve ser omitido ou `null`. |
 
@@ -135,7 +135,7 @@ O chaincode em memória para testes da API (`fabricTestes.ts`) segue as mesmas r
     "posicao": 1,
     "motivoRemocao": null,
     "ultimoEvento": "SNT-EVT-0001",
-    "dataInclusao": "2026-01-10T09:30:00.000Z"
+    "dataInclusao": "2026-08-10T09:30:00.000Z"
   }
 ]
 ```
@@ -178,14 +178,14 @@ Retorna a linha do tempo, a posição calculada e o status do paciente até a da
       "statusNaData": "ATIVO",
       "posicaoNaData": 1,
       "motivoRemocao": null,
-      "dataInclusao": "2026-01-10T09:30:00.000Z",
+      "dataInclusao": "2026-08-10T09:30:00.000Z",
       "eventos": [
         {
           "idEventoOrigem": "SNT-EVT-0001",
           "tipo": "INCLUSAO",
           "cet": "CET-RJ",
           "orgao": "RIM",
-          "dataOcorrencia": "2026-01-10T09:30:00.000Z",
+          "dataOcorrencia": "2026-08-10T09:30:00.000Z",
           "sequencia": 1,
           "txId": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         }
@@ -205,7 +205,7 @@ Retorna a lista de espera reconstruída na data informada, com as posições cal
   * `200 OK`:
     ```json
     {
-      "dataConsulta": "2026-03-15",
+      "dataConsulta": "2026-10-15",
       "orgaoFiltro": "RIM",
       "totalPacientes": 36,
       "pacientes": [
@@ -217,7 +217,7 @@ Retorna a lista de espera reconstruída na data informada, com as posições cal
           "posicao": 1,
           "motivoRemocao": null,
           "ultimoEvento": "SNT-EVT-0001",
-          "dataInclusao": "2026-01-10T09:30:00.000Z"
+          "dataInclusao": "2026-08-10T09:30:00.000Z"
         }
       ]
     }

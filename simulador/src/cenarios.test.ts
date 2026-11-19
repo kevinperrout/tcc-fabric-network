@@ -90,7 +90,7 @@ test('FabricTestes deve derivar posicoes unicas de 1 a 24 para os pacientes ativ
   }
 
   // Consulta estado final da fila apos todos os 100 eventos
-  const estadoFinal = fabric.listaNaData('2026-12-31');
+  const estadoFinal = fabric.listaNaData('2026-11-18');
 
   const ativos = estadoFinal.pacientes.filter((p) => p.status === 'ATIVO');
   const suspensos = estadoFinal.pacientes.filter((p) => p.status === 'SUSPENSO');

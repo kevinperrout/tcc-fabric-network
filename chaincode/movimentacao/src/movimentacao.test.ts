@@ -101,7 +101,7 @@ function evento(campos: Record<string, any>): string {
     tipo: 'INCLUSAO',
     cet: 'CET-RJ',
     orgao: 'RIM',
-    dataOcorrencia: '2026-01-10T10:00:00.000Z',
+    dataOcorrencia: '2026-08-10T10:00:00.000Z',
     sequencia: 1,
     ...campos,
   });
@@ -182,7 +182,7 @@ test('grava a INCLUSAO, o resumo do paciente e o marcador do idEventoOrigem', as
   assert.equal(pac.docType, 'paciente');
   assert.equal(pac.status, 'ATIVO');
   assert.equal(pac.cet, 'CET-RJ');
-  assert.equal(pac.dataInclusao, '2026-01-10T10:00:00.000Z');
+  assert.equal(pac.dataInclusao, '2026-08-10T10:00:00.000Z');
   assert.equal(pac.ultimaSequencia, 1);
 
   assert.deepEqual(ledger.ler('EVT#SNT-0001'), { docType: 'marcador', paciente: A });
@@ -208,7 +208,7 @@ test('recusa campo fora do contrato, nome no lugar do pseudônimo, data impossí
   await recusa(ledger, evento({ nomeReal: 'Joao da Silva' }), 'DADOS_INVALIDOS');
   await recusa(ledger, evento({ paciente: 'Joao da Silva' }), 'DADOS_INVALIDOS');
   await recusa(ledger, evento({ dataOcorrencia: '2026-02-30T10:00:00.000Z' }), 'DADOS_INVALIDOS');
-  await recusa(ledger, evento({ dataOcorrencia: '2026-01-10T10:00:00Z' }), 'DADOS_INVALIDOS'); // sem milissegundos
+  await recusa(ledger, evento({ dataOcorrencia: '2026-08-10T10:00:00Z' }), 'DADOS_INVALIDOS'); // sem milissegundos
   await recusa(ledger, evento({ motivo: 'obito' }), 'DADOS_INVALIDOS'); // motivo fora da REMOCAO
   await recusa(ledger, evento({ tipo: 'REMOCAO', motivo: null }), 'DADOS_INVALIDOS'); // REMOCAO sem motivo
   await recusa(ledger, evento({ cet: 'CET-12' }), 'DADOS_INVALIDOS'); // sigla fora do formato CET-UF
@@ -265,7 +265,7 @@ test('credenciamento restrito ao administrador do SNT e ciclo de vida de uma nov
   assert.equal(descred.ativa, false);
   await recusa(
     ledger,
-    evento({ idEventoOrigem: 'MG-0002', tipo: 'SUSPENSAO', cet: 'CET-MG', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }),
+    evento({ idEventoOrigem: 'MG-0002', tipo: 'SUSPENSAO', cet: 'CET-MG', sequencia: 2, dataOcorrencia: '2026-08-11T10:00:00.000Z' }),
     'CET_NAO_AUTORIZADA',
     'CetMgMSP'
   );
@@ -275,7 +275,7 @@ test('credenciamento restrito ao administrador do SNT e ciclo de vida de uma nov
   await credenciar(ledger, 'CetMgMSP', 'CET-MG');
   await registrar(
     ledger,
-    evento({ idEventoOrigem: 'MG-0002', tipo: 'SUSPENSAO', cet: 'CET-MG', sequencia: 2, dataOcorrencia: '2026-01-11T10:00:00.000Z' }),
+    evento({ idEventoOrigem: 'MG-0002', tipo: 'SUSPENSAO', cet: 'CET-MG', sequencia: 2, dataOcorrencia: '2026-08-11T10:00:00.000Z' }),
     'CetMgMSP'
   );
   assert.equal(ledger.ler(`PAC#${A}`).status, 'SUSPENSO');
@@ -348,7 +348,7 @@ test('recusa sequência pulada e data voltando no tempo', async () => {
   const ledger = await credenciarPadrao(new LedgerFalso());
   await registrar(ledger, evento({}));
   await recusa(ledger, evento({ idEventoOrigem: 'SNT-0002', tipo: 'SUSPENSAO', sequencia: 3 }), 'TRANSICAO_INVALIDA');
-  await recusa(ledger, evento({ idEventoOrigem: 'SNT-0003', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-01-09T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
+  await recusa(ledger, evento({ idEventoOrigem: 'SNT-0003', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-08-09T10:00:00.000Z' }), 'TRANSICAO_INVALIDA');
 });
 
 // ---------------------------------------------------------------------------
@@ -356,17 +356,17 @@ test('recusa sequência pulada e data voltando no tempo', async () => {
 // ---------------------------------------------------------------------------
 
 // Cenário usado nos próximos testes:
-//   A: incluído em 10/01, suspenso em 01/02, reativado em 15/02
-//   B: incluído em 20/01
-//   C: incluído em 25/01 (CET-SP), removido por transplante em 10/02
+//   A: incluído em 10/08, suspenso em 01/09, reativado em 15/09
+//   B: incluído em 20/08
+//   C: incluído em 25/08 (CET-SP), removido por transplante em 10/09
 async function cenario(): Promise<LedgerFalso> {
   const ledger = await credenciarPadrao(new LedgerFalso());
   await registrar(ledger, evento({}));
-  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0002', paciente: B, dataOcorrencia: '2026-01-20T10:00:00.000Z' }));
-  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0003', paciente: C, cet: 'CET-SP', dataOcorrencia: '2026-01-25T10:00:00.000Z' }), 'CetSpMSP');
-  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0004', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-02-01T10:00:00.000Z' }));
-  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0005', paciente: C, cet: 'CET-SP', tipo: 'REMOCAO', motivo: 'transplante', sequencia: 2, dataOcorrencia: '2026-02-10T10:00:00.000Z' }), 'CetSpMSP');
-  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0006', tipo: 'REATIVACAO', sequencia: 3, dataOcorrencia: '2026-02-15T10:00:00.000Z' }));
+  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0002', paciente: B, dataOcorrencia: '2026-08-20T10:00:00.000Z' }));
+  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0003', paciente: C, cet: 'CET-SP', dataOcorrencia: '2026-08-25T10:00:00.000Z' }), 'CetSpMSP');
+  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0004', tipo: 'SUSPENSAO', sequencia: 2, dataOcorrencia: '2026-09-01T10:00:00.000Z' }));
+  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0005', paciente: C, cet: 'CET-SP', tipo: 'REMOCAO', motivo: 'transplante', sequencia: 2, dataOcorrencia: '2026-09-10T10:00:00.000Z' }), 'CetSpMSP');
+  await registrar(ledger, evento({ idEventoOrigem: 'SNT-0006', tipo: 'REATIVACAO', sequencia: 3, dataOcorrencia: '2026-09-15T10:00:00.000Z' }));
   return ledger;
 }
 
@@ -379,26 +379,26 @@ function resumo(pacientes: any[]): string[] {
 test('ListaNaData reconstrói a lista em datas passadas, com posição por tempo de espera', async () => {
   const ledger = await cenario();
 
-  // 26/01: os três ativos, na ordem de inclusão
-  assert.deepEqual(resumo(await lista(ledger, '2026-01-26')), ['A:ATIVO:1', 'B:ATIVO:2', 'C:ATIVO:3']);
-  // 05/02: A suspenso (sem posição), B e C sobem
-  assert.deepEqual(resumo(await lista(ledger, '2026-02-05')), ['B:ATIVO:1', 'C:ATIVO:2', 'A:SUSPENSO:null']);
-  // 12/02: C removido (sem posição), B fica sozinho em 1º
-  assert.deepEqual(resumo(await lista(ledger, '2026-02-12')), ['B:ATIVO:1', 'A:SUSPENSO:null', 'C:REMOVIDO:null']);
-  // 20/02: A reativado volta ao lugar dele (foi incluído antes de B)
-  assert.deepEqual(resumo(await lista(ledger, '2026-02-20')), ['A:ATIVO:1', 'B:ATIVO:2', 'C:REMOVIDO:null']);
+  // 26/08: os três ativos, na ordem de inclusão
+  assert.deepEqual(resumo(await lista(ledger, '2026-08-26')), ['A:ATIVO:1', 'B:ATIVO:2', 'C:ATIVO:3']);
+  // 05/09: A suspenso (sem posição), B e C sobem
+  assert.deepEqual(resumo(await lista(ledger, '2026-09-05')), ['B:ATIVO:1', 'C:ATIVO:2', 'A:SUSPENSO:null']);
+  // 12/09: C removido (sem posição), B fica sozinho em 1º
+  assert.deepEqual(resumo(await lista(ledger, '2026-09-12')), ['B:ATIVO:1', 'A:SUSPENSO:null', 'C:REMOVIDO:null']);
+  // 20/09: A reativado volta ao lugar dele (foi incluído antes de B)
+  assert.deepEqual(resumo(await lista(ledger, '2026-09-20')), ['A:ATIVO:1', 'B:ATIVO:2', 'C:REMOVIDO:null']);
   // Antes de qualquer inclusão: lista vazia
-  assert.deepEqual(await lista(ledger, '2026-01-01'), []);
+  assert.deepEqual(await lista(ledger, '2026-08-01'), []);
 });
 
 test('ListaNaData aceita data completa, traz o motivo e recusa data vazia ou inválida', async () => {
   const ledger = await cenario();
-  const l = await lista(ledger, '2026-02-10T10:00:00.000Z'); // exatamente na hora da remoção de C
+  const l = await lista(ledger, '2026-09-10T10:00:00.000Z'); // exatamente na hora da remoção de C
   const c = l.find((p: any) => p.paciente === C);
   assert.equal(c.status, 'REMOVIDO');
   assert.equal(c.motivoRemocao, 'transplante');
   assert.equal(c.ultimoEvento, 'SNT-0005');
-  assert.equal(c.dataInclusao, '2026-01-25T10:00:00.000Z');
+  assert.equal(c.dataInclusao, '2026-08-25T10:00:00.000Z');
 
   await assert.rejects(cc.ListaNaData(ledger.ctx(), ''), /^Error: DADOS_INVALIDOS:/);
   await assert.rejects(cc.ListaNaData(ledger.ctx(), '2026-02-30'), /^Error: DADOS_INVALIDOS:/);
@@ -407,10 +407,10 @@ test('ListaNaData aceita data completa, traz o motivo e recusa data vazia ou inv
 test('LinhaDoTempo devolve os eventos até a data, com status e posição daquela data', async () => {
   const ledger = await cenario();
 
-  const h1 = await historico(ledger, A, '2026-02-05');
+  const h1 = await historico(ledger, A, '2026-09-05');
   assert.equal(h1.statusNaData, 'SUSPENSO');
   assert.equal(h1.posicaoNaData, null);
-  assert.equal(h1.dataInclusao, '2026-01-10T10:00:00.000Z');
+  assert.equal(h1.dataInclusao, '2026-08-10T10:00:00.000Z');
   assert.deepEqual(h1.eventos.map((e: any) => e.tipo), ['INCLUSAO', 'SUSPENSAO']);
   assert.ok(h1.eventos.every((e: any) => e.txId && e.gravadoEm && e.docType === undefined));
 
@@ -421,7 +421,7 @@ test('LinhaDoTempo devolve os eventos até a data, com status e posição daquel
   assert.equal(h2.eventos.length, 3);
 
   // Removido: sem posição e com o motivo
-  const h3 = await historico(ledger, C, '2026-03-01');
+  const h3 = await historico(ledger, C, '2026-10-01');
   assert.equal(h3.statusNaData, 'REMOVIDO');
   assert.equal(h3.motivoRemocao, 'transplante');
   assert.equal(h3.posicaoNaData, null);
@@ -429,7 +429,7 @@ test('LinhaDoTempo devolve os eventos até a data, com status e posição daquel
 
 test('LinhaDoTempo devolve null sem eventos até a data e recusa pseudônimo fora do formato', async () => {
   const ledger = await cenario();
-  assert.equal(await historico(ledger, A, '2026-01-01'), null); // antes da inclusão
+  assert.equal(await historico(ledger, A, '2026-08-01'), null); // antes da inclusão
   assert.equal(await historico(ledger, 'd'.repeat(64), ''), null); // paciente que não existe
   await assert.rejects(cc.LinhaDoTempo(ledger.ctx(), 'Joao', ''), /^Error: DADOS_INVALIDOS:/);
 });
