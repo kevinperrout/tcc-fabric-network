@@ -154,14 +154,9 @@ rede/projeto/2-canal.sh lista-espera
 rede/projeto/3-peers.sh lista-espera
 rede/projeto/4-chaincode.sh lista-espera
 
-# Credenciar as CETs iniciais no ledger (restrito ao Admin do SNT, com endosso do SNT e de uma CET)
-eval "$(rede/projeto/identidade.sh lista-espera snt Admin)"
-for par in CetRjMSP:CET-RJ CetSpMSP:CET-SP; do
-  peer chaincode invoke -o orderer.cefet:7050 --tls --cafile $ORDERER_CA -C $CANAL -n movimentacao \
-    --peerAddresses peer0.snt:11051 --tlsRootCertFiles $P/organizacoes/snt/peers/peer0.snt/tls/ca.crt \
-    --peerAddresses peer0.cetrj:7051 --tlsRootCertFiles $P/organizacoes/cetrj/peers/peer0.cetrj/tls/ca.crt \
-    --waitForEvent -c "{\"function\":\"CredenciarCet\",\"Args\":[\"${par%%:*}\",\"${par##*:}\"]}"
-done
+# Credenciar as CETs iniciais no ledger (como Admin@snt, com o endosso do SNT e de uma CET)
+./credenciar-cet.sh lista-espera CetRjMSP CET-RJ
+./credenciar-cet.sh lista-espera CetSpMSP CET-SP
 
 # Só o User1 e o certificado de TLS do peer de cada organização, num arquivo
 rede/projeto/exportar-certificados.sh lista-espera
@@ -170,10 +165,13 @@ rede/projeto/exportar-certificados.sh lista-espera
 **2. Na máquina da aplicação:** copiar o arquivo `~/projetos/lista-espera/aplicacao-lista-espera.tar.gz` da máquina da rede (por exemplo, com `scp`) e abrir:
 
 ```bash
+rm -rf ~/projetos/lista-espera/organizacoes    # certificados de uma rede anterior, se houver
 mkdir -p ~/projetos/lista-espera
 tar -xzf aplicacao-lista-espera.tar.gz -C ~/projetos/lista-espera
 rm aplicacao-lista-espera.tar.gz
 ```
+
+Apague a pasta `organizacoes` antiga antes de abrir um arquivo novo: o nome da chave privada (`..._sk`) muda a cada matrícula, e a API lê o único arquivo da pasta `keystore`. Com a chave antiga junto, ela pode usar a chave errada.
 
 **3. Na máquina da aplicação, na raiz do repositório:** o arquivo `.env` com o IP da máquina da rede e os tokens das CETs (ou a variável `CETS` em JSON para incluir novas CETs sem alterar código).
 
@@ -218,7 +216,13 @@ Se a rede for derrubada e subida de novo, os certificados mudam: exporte e copie
 
 ### Credenciar, listar e descredenciar CETs (v1.5)
 
-Para incluir uma nova CET (ex.: **CET-MG**) sem editar nenhuma linha de código-fonte do chaincode, da API ou do portal:
+Para incluir uma nova CET (ex.: **CET-MG**) sem editar nenhuma linha de código-fonte do chaincode, da API ou do portal. O credenciamento é feito pelo script `credenciar-cet.sh`, na raiz do repositório, na máquina da rede (onde fica a chave do `Admin@snt`):
+
+```bash
+./credenciar-cet.sh lista-espera <MSP> <sigla>            # credencia (ex.: CetMgMSP CET-MG)
+./credenciar-cet.sh lista-espera --descredenciar <MSP>    # descredencia
+./credenciar-cet.sh lista-espera --listar                 # cadastro de CETs (ativas e inativas)
+```
 
 1. **Entrar no canal e na política de endosso (máquina da rede):**
    * Acrescente a linha da nova organização em `ORGANIZACOES` no `rede/listagem-projetos/lista-espera.conf` (ex.: `cetmg|CetMgMSP|...`) e inclua `CetMgMSP.peer` na `POLITICA_ENDOSSO`.
@@ -231,15 +235,12 @@ Para incluir uma nova CET (ex.: **CET-MG**) sem editar nenhuma linha de código-
      ```
 2. **Credenciar a CET no ledger (máquina da rede, como `Admin@snt`):**
    ```bash
-   eval "$(rede/projeto/identidade.sh lista-espera snt Admin)"
-   peer chaincode invoke -o orderer.cefet:7050 --tls --cafile $ORDERER_CA -C $CANAL -n movimentacao \
-     --peerAddresses peer0.snt:11051 --tlsRootCertFiles $P/organizacoes/snt/peers/peer0.snt/tls/ca.crt \
-     --peerAddresses peer0.cetrj:7051 --tlsRootCertFiles $P/organizacoes/cetrj/peers/peer0.cetrj/tls/ca.crt \
-     --waitForEvent -c '{"function":"CredenciarCet","Args":["CetMgMSP","CET-MG"]}'
+   ./credenciar-cet.sh lista-espera CetMgMSP CET-MG
    ```
+   O script mostra quem assina (o certificado do `Admin@snt`, com `hf.Type` = `admin`) e quem endossa. Depois mostra o bloco da transação, quem assinou, quem endossou, o código de validação e o cadastro de CETs. A partir daí, a `CET-MG` já aparece em `GET /cets` e no filtro do portal, porque essa rota lê o cadastro no ledger.
    *(Enquanto não for credenciada pelo `Admin@snt`, qualquer tentativa de envio pela `CET-MG` é recusada pelo chaincode com `403 CET_NAO_AUTORIZADA`.)*
 3. **Exportar os certificados atualizados (máquina da rede → máquina da aplicação):**
-   Rode `rede/projeto/exportar-certificados.sh lista-espera` na máquina da rede e extraia o novo `aplicacao-lista-espera.tar.gz` em `~/projetos/lista-espera` na máquina da aplicação.
+   Rode `rede/projeto/exportar-certificados.sh lista-espera` na máquina da rede e extraia o novo `aplicacao-lista-espera.tar.gz` em `~/projetos/lista-espera` na máquina da aplicação, apagando antes a pasta `organizacoes` antiga (ver o passo 2 de "Executando com a rede Fabric real").
 4. **Configurar a variável `CETS` no `.env` da aplicação e reiniciar a API:**
    Na variável `CETS`, informe todas as CETs em JSON (para novas CETs, o `endpoint` pode apontar diretamente para `<IP_REDE>:<PORTA_PEER>`, sem precisar alterar `extra_hosts`):
    ```env
@@ -253,20 +254,26 @@ Para incluir uma nova CET (ex.: **CET-MG**) sem editar nenhuma linha de código-
 
 **Para consultar todas as CETs registradas** (ativas e inativas no ledger):
 ```bash
-eval "$(rede/projeto/identidade.sh lista-espera snt User1)"
-peer chaincode query -C $CANAL -n movimentacao -c '{"function":"ListarCets","Args":[]}'
+./credenciar-cet.sh lista-espera --listar
 ```
 *(Pela API pública, `GET /cets` retorna apenas as CETs com `ativa: true`.)*
 
 **Para descredenciar uma CET** (bloqueia novas gravações dela, inclusive para pacientes já incluídos anteriormente, mantendo todo o histórico na blockchain):
 ```bash
-eval "$(rede/projeto/identidade.sh lista-espera snt Admin)"
-peer chaincode invoke -o orderer.cefet:7050 --tls --cafile $ORDERER_CA -C $CANAL -n movimentacao \
+./credenciar-cet.sh lista-espera --descredenciar CetMgMSP
+```
+*(Opcionalmente, se quiser retirar a organização também do canal Fabric, veja `rede/projeto/remover-organizacao.sh` em `rede/README.md`. Antes, tire o `CetMgMSP.peer` da `POLITICA_ENDOSSO` e rode `rede/projeto/4-chaincode.sh lista-espera`: o script de remoção não tira uma organização citada na política.)*
+
+**O que o `credenciar-cet.sh` faz por dentro:** assume a identidade do `Admin@snt` (`rede/projeto/identidade.sh lista-espera snt Admin`) e envia a transação ao peer do SNT e ao peer da primeira CET da `POLITICA_ENDOSSO` do `.conf`, como pede a política. Com `MOSTRAR_COMANDOS=1` antes do script, ele mostra o comando com os valores. Para a CET-MG, o comando é:
+
+```bash
+peer chaincode invoke -o orderer.cefet:7050 --tls --cafile $ORDERER_CA -C lista-espera -n movimentacao \
   --peerAddresses peer0.snt:11051 --tlsRootCertFiles $P/organizacoes/snt/peers/peer0.snt/tls/ca.crt \
   --peerAddresses peer0.cetrj:7051 --tlsRootCertFiles $P/organizacoes/cetrj/peers/peer0.cetrj/tls/ca.crt \
-  --waitForEvent -c '{"function":"DescredenciarCet","Args":["CetMgMSP"]}'
+  --waitForEvent -c '{"function":"CredenciarCet","Args":["CetMgMSP","CET-MG"]}'
 ```
-*(Opcionalmente, se quiser retirar a organização também do canal Fabric, veja `rede/projeto/remover-organizacao.sh` em `rede/README.md`.)*
+
+Depois, o script busca o bloco da transação no peer do SNT (`peer channel fetch`), traduz com o `configtxlator` e lê o cadastro com `ListarCets`.
 
 ### Botão "Ver na blockchain"
 

@@ -269,6 +269,15 @@ POLITICA_ENDOSSO="AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))"
 
 ### Projeto lista-espera
 
+Antes de qualquer gravação, o administrador do SNT credencia as CETs no chaincode (contrato v1.5). Sem isso, a gravação é recusada com `CET_NAO_AUTORIZADA`:
+
+```bash
+./credenciar-cet.sh lista-espera CetRjMSP CET-RJ
+./credenciar-cet.sh lista-espera CetSpMSP CET-SP
+```
+
+Esperado: `gravado (VALID)` nas duas, e o cadastro com a CET-RJ e a CET-SP ativas. O script fica na raiz do repositório e está explicado no `README.md` da raiz ("Credenciar, listar e descredenciar CETs").
+
 Gravar uma movimentação como a CET-RJ. A política de endosso exige o peer do SNT e o de uma das CETs, por isso a transação vai aos dois peers. O paciente é um pseudônimo fictício (64 caracteres hexadecimais).
 
 ```bash
@@ -405,7 +414,7 @@ Exemplo: uma organização nova, a CET-MG, entra no canal do `lista-espera`, que
 
 **Depois de entrar,** a organização nova lê o canal e consulta pelo chaincode. Para gravar, ainda depende de duas coisas:
 - **Política de endosso:** a do `.conf` não muda sozinha. No `lista-espera`, `AND('SntMSP.peer',OR('CetRjMSP.peer','CetSpMSP.peer'))` não cita a CET-MG, então uma gravação continua precisando do SNT e da CET-RJ ou da CET-SP. Para a CET-MG endossar, troque a política no `.conf` e rode o script 4 de novo (ele percebe a mudança). Com a política vazia (maioria das organizações), a organização nova passa a contar na maioria sozinha.
-- **Regras do chaincode:** cada chaincode pode ter as suas. No `lista-espera`, o chaincode confere qual CET cada organização pode registrar (`CET_DE_CADA_ORGANIZACAO`, em `chaincode/movimentacao/src/regras.ts`); a CET-MG só registra movimentações se estiver nessa lista.
+- **Regras do chaincode:** cada chaincode pode ter as suas. No `lista-espera`, a organização precisa ser credenciada como CET pelo administrador do SNT, numa transação gravada no canal: `./credenciar-cet.sh lista-espera CetMgMSP CET-MG` (ver o `README.md` da raiz). Sem isso, o chaincode recusa as gravações dela com `CET_NAO_AUTORIZADA`.
 
 **Aplicação:** para uma aplicação usar a organização nova, exporte os certificados de novo (ver [Ligar uma aplicação a um projeto](#ligar-uma-aplicação-a-um-projeto)).
 
