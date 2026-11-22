@@ -165,13 +165,11 @@ rede/projeto/exportar-certificados.sh lista-espera
 **2. Na máquina da aplicação:** copiar o arquivo `~/projetos/lista-espera/aplicacao-lista-espera.tar.gz` da máquina da rede (por exemplo, com `scp`) e abrir:
 
 ```bash
-rm -rf ~/projetos/lista-espera/organizacoes    # certificados de uma rede anterior, se houver
+rm -rf ~/projetos/lista-espera/organizacoes    # chaves de uma rede anterior (senão ficam ao lado das novas)
 mkdir -p ~/projetos/lista-espera
 tar -xzf aplicacao-lista-espera.tar.gz -C ~/projetos/lista-espera
 rm aplicacao-lista-espera.tar.gz
 ```
-
-Apague a pasta `organizacoes` antiga antes de abrir um arquivo novo: o nome da chave privada (`..._sk`) muda a cada matrícula, e a API lê o único arquivo da pasta `keystore`. Com a chave antiga junto, ela pode usar a chave errada.
 
 **3. Na máquina da aplicação, na raiz do repositório:** o arquivo `.env` com o IP da máquina da rede e os tokens das CETs (ou a variável `CETS` em JSON para incluir novas CETs sem alterar código).
 
@@ -240,7 +238,7 @@ Para incluir uma nova CET (ex.: **CET-MG**) sem editar nenhuma linha de código-
    O script mostra quem assina (o certificado do `Admin@snt`, com `hf.Type` = `admin`) e quem endossa. Depois mostra o bloco da transação, quem assinou, quem endossou, o código de validação e o cadastro de CETs. A partir daí, a `CET-MG` já aparece em `GET /cets` e no filtro do portal, porque essa rota lê o cadastro no ledger.
    *(Enquanto não for credenciada pelo `Admin@snt`, qualquer tentativa de envio pela `CET-MG` é recusada pelo chaincode com `403 CET_NAO_AUTORIZADA`.)*
 3. **Exportar os certificados atualizados (máquina da rede → máquina da aplicação):**
-   Rode `rede/projeto/exportar-certificados.sh lista-espera` na máquina da rede e extraia o novo `aplicacao-lista-espera.tar.gz` em `~/projetos/lista-espera` na máquina da aplicação, apagando antes a pasta `organizacoes` antiga (ver o passo 2 de "Executando com a rede Fabric real").
+   Rode `rede/projeto/exportar-certificados.sh lista-espera` na máquina da rede e extraia o novo `aplicacao-lista-espera.tar.gz` em `~/projetos/lista-espera` na máquina da aplicação, com os comandos do passo 2 de "Executando com a rede Fabric real" (o primeiro apaga os certificados antigos).
 4. **Configurar a variável `CETS` no `.env` da aplicação e reiniciar a API:**
    Na variável `CETS`, informe todas as CETs em JSON (para novas CETs, o `endpoint` pode apontar diretamente para `<IP_REDE>:<PORTA_PEER>`, sem precisar alterar `extra_hosts`):
    ```env

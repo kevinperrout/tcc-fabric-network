@@ -44,7 +44,9 @@ for linha in "${ORGANIZACOES[@]}"; do
 done
 echo "   Canal: $CANAL   Chaincode: $CHAINCODE"
 
+# A pasta antiga sai antes: o nome da chave privada (..._sk) muda a cada matrícula, e o tar
+# deixaria a chave da rede anterior ao lado da nova (a aplicação lê um arquivo da keystore).
 echo
-echo "Na máquina da aplicação, abrir o arquivo dentro de ~/projetos/$PROJETO:"
-echo "   mkdir -p ~/projetos/$PROJETO && tar -xzf aplicacao-$PROJETO.tar.gz -C ~/projetos/$PROJETO"
+echo "Na máquina da aplicação, abrir o arquivo dentro de ~/projetos/$PROJETO (o rm tira os certificados de uma rede anterior):"
+echo "   rm -rf ~/projetos/$PROJETO/organizacoes && mkdir -p ~/projetos/$PROJETO && tar -xzf aplicacao-$PROJETO.tar.gz -C ~/projetos/$PROJETO"
 echo "O arquivo tem chaves privadas: não vai para o Git, e as cópias são apagadas depois de abertas."

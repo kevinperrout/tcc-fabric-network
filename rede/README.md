@@ -561,6 +561,7 @@ O script grava `~/projetos/lista-espera/aplicacao-lista-espera.tar.gz` e mostra 
 **2. Na máquina da aplicação:** copiar o arquivo (por exemplo, com `scp`) e abrir na mesma pasta que ele teria na máquina da rede:
 
 ```bash
+rm -rf ~/projetos/lista-espera/organizacoes    # certificados de uma rede anterior, se houver
 mkdir -p ~/projetos/lista-espera
 tar -xzf aplicacao-lista-espera.tar.gz -C ~/projetos/lista-espera
 rm aplicacao-lista-espera.tar.gz
@@ -570,7 +571,7 @@ rm aplicacao-lista-espera.tar.gz
 
 - **Só o necessário:** com o `User1`, a aplicação grava e consulta pelo chaincode, mas não muda o canal nem o chaincode. Se a máquina da aplicação for invadida, as chaves de administrador continuam só na máquina da rede.
 - **As chaves privadas não vão para o Git.** Apague o arquivo `.tar.gz` depois de aberto.
-- **Rede recriada:** os certificados mudam; exporte e copie de novo, e reinicie a aplicação.
+- **Rede recriada:** os certificados mudam; exporte e copie de novo, e reinicie a aplicação. O `rm -rf` do passo 2 é para esse caso: o nome da chave privada (`..._sk`) muda a cada matrícula, e o `tar` deixaria a chave antiga ao lado da nova.
 
 ## Remover
 
