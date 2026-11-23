@@ -253,9 +253,8 @@
             <label for="select-filtro-orgao">
               Filtrar por Órgão
             </label>
-            <select id="select-filtro-orgao" name="orgao" class="form-control" onchange="consultarFilaGeral()">
-              <option value="">Todos os Órgãos</option>
-              <option value="RIM">Rim</option>
+            <select id="select-filtro-orgao" name="orgao" class="form-control" onchange="consultarFilaGeral()" required>
+              <option value="RIM" selected>Rim</option>
               <option value="FIGADO">Fígado</option>
               <option value="CORACAO">Coração</option>
               <option value="PULMAO">Pulmão</option>
@@ -332,7 +331,7 @@
         <!-- Tabela da Lista Reconstruída -->
         <div class="card table-card">
           <div class="table-card-header">
-            <h3>Fila de Espera por Data</h3>
+            <h3>Lista de Espera por Data</h3>
             <span class="table-subtitle">Posições derivadas deterministicamente no ledger a partir da data de inclusão e
               histórico do paciente</span>
           </div>
