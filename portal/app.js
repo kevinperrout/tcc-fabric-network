@@ -40,6 +40,13 @@ const EXEMPLOS_SIMULACAO = {
 let modoFabricReal = false;
 let statusApiPronto = Promise.resolve();
 
+// Datas únicas (YYYY-MM-DD) das movimentações do paciente consultado na Aba 1,
+// usadas pelos botões < e > para avançar e retroceder entre eventos.
+let navegacaoPaciente = {
+  pseudonimo: null,
+  datas: []
+};
+
 // Endereço da rota da API que mostra a transação como o peer do SNT guardou
 function linkDaTransacao(txId) {
   return `${API_URL}/fabric/transacoes/${txId}`;
@@ -56,8 +63,6 @@ function txIdValido(txId) {
 document.addEventListener('DOMContentLoaded', () => {
   statusApiPronto = verificarStatusApi();
   carregarCetsDisponiveis();
-  const inputDataLimite = document.getElementById('input-data-limite');
-  if (inputDataLimite) inputDataLimite.value = '2026-11-01';
 });
 
 // Preenche o filtro de CETs dinamicamente a partir das CETs credenciadas (GET /cets)
@@ -165,6 +170,21 @@ function preencherExemplo(chave) {
   consultarPaciente();
 }
 
+// Disparado pelo formulário de busca do topo: abre o paciente na sua movimentação mais recente
+function iniciarConsultaPaciente(event) {
+  if (event) event.preventDefault();
+  const inputData = document.getElementById('input-data-limite');
+  if (inputData) inputData.value = '';
+  consultarPaciente();
+}
+
+// Disparado automaticamente quando o usuário troca a data no calendário dentro do resultado
+function aoMudarDataCorte() {
+  const inputData = document.getElementById('input-data-limite');
+  if (!inputData || !inputData.value) return;
+  consultarPaciente();
+}
+
 const SEGREDO_HMAC_PADRAO = 'segredo-criptografico-snt-tcc-2026';
 
 // Calcula o HMAC-SHA256 no próprio navegador (Web Crypto API + Fallback)
@@ -197,6 +217,89 @@ async function calcularHmacNavegador(id, segredo = SEGREDO_HMAC_PADRAO) {
   return hashHex;
 }
 
+function extrairDatasMovimentacao(eventos) {
+  if (!Array.isArray(eventos)) return [];
+  const unicas = new Set();
+  for (const evt of eventos) {
+    if (evt && typeof evt.dataOcorrencia === 'string' && evt.dataOcorrencia.length >= 10) {
+      unicas.add(evt.dataOcorrencia.slice(0, 10));
+    }
+  }
+  return Array.from(unicas).sort();
+}
+
+function obterDatasAdjacentes(dataAtual, datas) {
+  if (!Array.isArray(datas) || datas.length === 0) {
+    return { anterior: null, proxima: null, indiceAtual: -1, total: 0 };
+  }
+  const total = datas.length;
+  if (!dataAtual) {
+    return {
+      anterior: total > 1 ? datas[total - 2] : null,
+      proxima: null,
+      indiceAtual: total - 1,
+      total
+    };
+  }
+  // Encontra o último evento ocorrido até dataAtual (inclusive)
+  let indiceAtual = -1;
+  for (let i = 0; i < total; i++) {
+    if (datas[i] <= dataAtual) {
+      indiceAtual = i;
+    }
+  }
+  const anterior = indiceAtual > 0 ? datas[indiceAtual - 1] : null;
+  const proxima = indiceAtual < total - 1 ? datas[indiceAtual + 1] : null;
+  return { anterior, proxima, indiceAtual, total };
+}
+
+function atualizarBotoesNavegacaoData() {
+  const btnAnt = document.getElementById('btn-data-anterior');
+  const btnProx = document.getElementById('btn-data-proxima');
+  const inputData = document.getElementById('input-data-limite');
+  const legenda = document.getElementById('res-passo-movimentacao');
+  if (!btnAnt || !btnProx || !inputData) return;
+
+  const { anterior, proxima, indiceAtual, total } = obterDatasAdjacentes(
+    inputData.value,
+    navegacaoPaciente.datas
+  );
+
+  btnAnt.disabled = !anterior;
+  btnAnt.title = anterior
+    ? `Movimentação anterior (${indiceAtual} de ${total}): ${formatarDataSimples(anterior)}`
+    : 'Já está na primeira movimentação do paciente';
+
+  btnProx.disabled = !proxima;
+  btnProx.title = proxima
+    ? `Próxima movimentação (${indiceAtual + 2} de ${total}): ${formatarDataSimples(proxima)}`
+    : 'Já está na última movimentação do paciente';
+
+  inputData.min = total > 0 ? navegacaoPaciente.datas[0] : '';
+
+  if (legenda) {
+    if (total > 0 && indiceAtual >= 0) {
+      legenda.textContent = `Movimentação ${indiceAtual + 1} de ${total} — use ‹ e › para navegar`;
+    } else if (total > 0) {
+      legenda.textContent = `Data anterior à 1ª movimentação (${formatarDataSimples(navegacaoPaciente.datas[0])})`;
+    } else {
+      legenda.textContent = '';
+    }
+  }
+}
+
+function navegarDataMovimentacao(direcao) {
+  const inputData = document.getElementById('input-data-limite');
+  if (!inputData) return;
+
+  const { anterior, proxima } = obterDatasAdjacentes(inputData.value, navegacaoPaciente.datas);
+  const destino = direcao < 0 ? anterior : proxima;
+  if (!destino) return;
+
+  inputData.value = destino;
+  consultarPaciente();
+}
+
 async function consultarPaciente(event) {
   if (event) event.preventDefault();
 
@@ -227,13 +330,38 @@ async function consultarPaciente(event) {
       }
     }
 
-    let url = `${API_URL}/pacientes/${encodeURIComponent(pseudonimo)}/historico`;
-    if (dataLimite) {
-      url += `?data=${encodeURIComponent(dataLimite)}`;
+    const urlBase = `${API_URL}/pacientes/${encodeURIComponent(pseudonimo)}/historico`;
+    const url = dataLimite ? `${urlBase}?data=${encodeURIComponent(dataLimite)}` : urlBase;
+    const precisaHistoricoCompleto = Boolean(dataLimite) && navegacaoPaciente.pseudonimo !== pseudonimo;
+
+    const [res, resCompleto] = await Promise.all([
+      fetch(url),
+      precisaHistoricoCompleto ? fetch(urlBase).catch(() => null) : Promise.resolve(null)
+    ]);
+
+    const dados = await res.json().catch(() => ({}));
+
+    if (precisaHistoricoCompleto && resCompleto && resCompleto.ok) {
+      const dadosCompletos = await resCompleto.json().catch(() => ({}));
+      navegacaoPaciente = {
+        pseudonimo,
+        datas: extrairDatasMovimentacao(dadosCompletos.eventos)
+      };
+    } else if (!dataLimite && res.ok) {
+      navegacaoPaciente = {
+        pseudonimo,
+        datas: extrairDatasMovimentacao(dados.eventos)
+      };
+    } else if (navegacaoPaciente.pseudonimo !== pseudonimo) {
+      navegacaoPaciente = { pseudonimo, datas: [] };
     }
 
-    const res = await fetch(url);
-    const dados = await res.json().catch(() => ({}));
+    // Se a busca veio sem data de corte, preenche o seletor com a data da última movimentação do paciente
+    const inputData = document.getElementById('input-data-limite');
+    if (inputData && !dataLimite && navegacaoPaciente.datas.length > 0) {
+      inputData.value = navegacaoPaciente.datas[navegacaoPaciente.datas.length - 1];
+    }
+    atualizarBotoesNavegacaoData();
 
     if (!res.ok) {
       if (res.status === 404) {
@@ -253,7 +381,6 @@ async function consultarPaciente(event) {
 function renderizarHistoricoIndividual(dados, dataLimite) {
   const statusBadge = document.getElementById('res-status-badge');
   const posicaoInfo = document.getElementById('res-posicao-info');
-  const dataCorte = document.getElementById('res-data-corte');
   const pseudonimoText = document.getElementById('res-pseudonimo');
   const tempoLista = document.getElementById('res-tempo-lista');
   const totalEventos = document.getElementById('res-total-eventos');
@@ -293,7 +420,10 @@ function renderizarHistoricoIndividual(dados, dataLimite) {
     posicaoInfo.innerHTML = `Posição: <strong>-</strong>`;
   }
 
-  dataCorte.textContent = dataLimite ? formatarDataSimples(dataLimite) : 'Momento Atual';
+  const inputData = document.getElementById('input-data-limite');
+  if (inputData && dataLimite) {
+    inputData.value = dataLimite.slice(0, 10);
+  }
   pseudonimoText.textContent = dados.paciente;
   // Removido saiu da fila: o tempo em lista deixa de contar (mostra "-")
   tempoLista.textContent = dados.statusNaData === 'REMOVIDO'

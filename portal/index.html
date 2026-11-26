@@ -97,7 +97,7 @@
       </div>
 
       <!-- Formulário de Consulta -->
-      <form id="form-consulta-individual" class="card search-card" onsubmit="consultarPaciente(event)">
+      <form id="form-consulta-individual" class="card search-card" onsubmit="iniciarConsultaPaciente(event)">
         <div class="form-row">
           <div class="form-group form-group-grow">
             <label for="input-pseudonimo">
@@ -105,12 +105,6 @@
             </label>
             <input type="text" id="input-pseudonimo" name="pseudonimo" class="form-control font-mono"
               placeholder="PACIENTE-SIM-C1-1, RGCT ou hash" required>
-          </div>
-          <div class="form-group form-group-date">
-            <label for="input-data-limite">
-              Data de Referência (Corte Temporal)
-            </label>
-            <input type="date" id="input-data-limite" name="dataLimite" class="form-control">
           </div>
           <div class="form-group form-group-submit">
             <button type="submit" id="btn-consultar-individual" class="btn btn-primary btn-action">
@@ -152,9 +146,19 @@
                   blockchain</a>
               </div>
             </div>
-            <div class="text-right">
+            <div class="status-date-control">
               <span class="status-label">Data de Corte Auditada</span>
-              <div id="res-data-corte" class="date-highlight">Atualidade</div>
+              <div class="date-stepper">
+                <button type="button" id="btn-data-anterior" class="btn-step" onclick="navegarDataMovimentacao(-1)"
+                  title="Movimentação anterior do paciente" aria-label="Movimentação anterior do paciente"
+                  disabled>&lsaquo;</button>
+                <input type="date" id="input-data-limite" name="dataLimite" class="form-control"
+                  onchange="aoMudarDataCorte()">
+                <button type="button" id="btn-data-proxima" class="btn-step" onclick="navegarDataMovimentacao(1)"
+                  title="Próxima movimentação do paciente" aria-label="Próxima movimentação do paciente"
+                  disabled>&rsaquo;</button>
+              </div>
+              <span id="res-passo-movimentacao" class="date-step-caption"></span>
             </div>
           </div>
           <div class="status-meta">
