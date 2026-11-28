@@ -2,11 +2,24 @@
 // Simula 4 operadores (2 da CET-RJ e 2 da CET-SP) inserindo ao mesmo tempo via Promise.all.
 
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+// Carrega .env da raiz se existir (sem depender de pacotes externos)
+const envPath = path.join(__dirname, '.env');
+if (fs.existsSync(envPath)) {
+  for (const linha of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const m = linha.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && !process.env[m[1]]) {
+      process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+    }
+  }
+}
 
 const BASE_URL = process.env.API_URL || 'http://localhost:3000';
-const TOKEN_RJ = 'token-cet-rj-secreto-dev';
-const TOKEN_SP = 'token-cet-sp-secreto-dev';
-const SEGREDO = 'segredo-criptografico-snt-tcc-2026';
+const TOKEN_RJ = process.env.TOKEN_CET_RJ || 'token-cet-rj-secreto-dev';
+const TOKEN_SP = process.env.TOKEN_CET_SP || 'token-cet-sp-secreto-dev';
+const SEGREDO = process.env.SEGREDO_PSEUDONIMO || 'segredo-criptografico-snt-tcc-2026';
 
 function calcularHMAC(identificador) {
   return crypto.createHmac('sha256', SEGREDO).update(identificador).digest('hex');
@@ -23,6 +36,7 @@ async function enviarEvento(operador, cet, token, cpfOuId) {
     paciente: pseudonimo,
     tipo: 'INCLUSAO',
     cet: cet,
+    orgao: 'RIM',
     dataOcorrencia: new Date().toISOString(),
     sequencia: 1
   };
