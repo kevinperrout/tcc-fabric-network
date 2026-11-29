@@ -146,6 +146,7 @@ async function enviarInclusao(tag, seqGlobal) {
 async function medirConsulta(nome, url, repeticoes = 20) {
   const tempos = [];
   const erros = {};
+  const amostrasErros = {};
   let ultimoTotal = null;
 
   // 2 aquecimentos (nao entram na estatistica)
@@ -172,9 +173,11 @@ async function medirConsulta(nome, url, repeticoes = 20) {
         }
       } else {
         erros[res.status] = (erros[res.status] || 0) + 1;
+        if (!amostrasErros[res.status]) amostrasErros[res.status] = txt.slice(0, 400);
       }
     } catch (err) {
       erros['ERR'] = (erros['ERR'] || 0) + 1;
+      if (!amostrasErros['ERR']) amostrasErros['ERR'] = err.message;
     }
   }
 
@@ -182,7 +185,10 @@ async function medirConsulta(nome, url, repeticoes = 20) {
   console.log(
     `  ${nome.padEnd(32)} | ok=${String(st.n).padStart(2)}/${repeticoes} | media=${String(st.media).padStart(7)} ms | p50=${String(st.p50).padStart(7)} ms | p95=${String(st.p95).padStart(7)} ms | max=${String(st.max).padStart(7)} ms | itens=${ultimoTotal ?? '-'}${Object.keys(erros).length ? ` | erros=${JSON.stringify(erros)}` : ''}`
   );
-  return { nome, url, ...st, totalItens: ultimoTotal, erros };
+  for (const [cod, msg] of Object.entries(amostrasErros)) {
+    console.log(`    -> amostra erro ${cod}: ${msg}`);
+  }
+  return { nome, url, ...st, totalItens: ultimoTotal, erros, amostrasErros };
 }
 
 async function rodarReconstrucao(rotulo, repeticoes = 20) {

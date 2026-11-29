@@ -45,7 +45,7 @@
           Consulta individual do paciente
         </button>
         <button class="tab-button" id="tab-btn-geral" onclick="trocarAba('geral')">
-          Consulta da lista geral por data
+          Lista por órgão e data
         </button>
         <button class="tab-button" id="tab-btn-pseudonimo" onclick="trocarAba('pseudonimo')">
           Gerador de pseudônimo (LGPD)
@@ -238,8 +238,8 @@
 
       <div class="panel-header">
         <div>
-          <h2>Reconstrução da Lista de Espera por Data</h2>
-          <p class="subtitle">Audite o estado global da fila de transplantes em qualquer data histórica retroativa com
+          <h2>Reconstrução da Lista de Espera por Órgão e Data</h2>
+          <p class="subtitle">Audite a lista de espera de cada órgão em qualquer data histórica retroativa com
             posições calculadas por tempo de espera.</p>
         </div>
       </div>
@@ -255,7 +255,7 @@
           </div>
           <div class="form-group" style="min-width: 170px;">
             <label for="select-filtro-orgao">
-              Filtrar por Órgão
+              Órgão
             </label>
             <select id="select-filtro-orgao" name="orgao" class="form-control" onchange="consultarFilaGeral()" required>
               <option value="RIM" selected>Rim</option>
@@ -327,7 +327,7 @@
         <!-- Aviso Institucional de Modelo do SNT (v1.2) -->
         <div class="aviso-snt-card">
           <strong>Aviso sobre o Critério de Posição:</strong>
-          A posição é relativa e considera apenas o tempo de espera, que no SNT é usado como critério de desempate.
+          A posição é relativa e considera apenas o tempo de espera em lista, um dos critérios usados pelo SNT.
           A chamada para transplante é definida pelo SNT a cada doador, conforme diversos critérios, como
           compatibilidade biológica e gravidade clínica.
         </div>
