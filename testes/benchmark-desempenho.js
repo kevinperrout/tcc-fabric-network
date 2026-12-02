@@ -5,18 +5,18 @@
 // Zero dependências externas (usa Node 22 nativo: fetch, crypto, fs, perf_hooks).
 // Lê automaticamente IP/tokens do arquivo .env na raiz do repositório.
 //
-// Modos de execução:
-//   node benchmark-desempenho.js reconstrucao-atual
+// Modos de execução (rodando a partir da raiz do repositório):
+//   node testes/benchmark-desempenho.js reconstrucao-atual
 //       Mede ListaNaData (com e sem filtro de órgão) e LinhaDoTempo no estado
 //       atual do ledger (ideal rodar primeiro, quando há exatamente 100 eventos).
 //
-//   node benchmark-desempenho.js gravacao [--niveis=1,5,10,20,30,50] [--duracao=20]
-//       Executa a curva de gravação com N remetentes simultâneos (Seção 6.5.1),
+//   node testes/benchmark-desempenho.js gravacao [--niveis=1,5,10,20,30,50] [--duracao=20]
+//       Executa a curva de gravação com N remetentes simultâneos (Seção 6.5.2),
 //       medindo vazão (tx/s), latência média/p50/p95/máx, erros e tx/bloco.
 //
-//   node benchmark-desempenho.js escala [--alvos=1000,10000] [--paralelo=20]
+//   node testes/benchmark-desempenho.js escala [--alvos=1000,10000] [--paralelo=20]
 //       Preenche o ledger até cada alvo de eventos e mede ListaNaData e
-//       LinhaDoTempo em cada patamar (Seção 6.5.2).
+//       LinhaDoTempo em cada patamar (Seção 6.5.3).
 // ============================================================================
 
 const crypto = require('crypto');
@@ -24,8 +24,10 @@ const fs = require('fs');
 const path = require('path');
 const { performance } = require('perf_hooks');
 
-// Carrega .env da raiz se existir
-const envPath = path.join(__dirname, '.env');
+// Carrega .env da raiz do repositório se existir
+const envPath = path.join(__dirname, '..', '.env');
+const pastaResultados = path.join(__dirname, '..', 'resultados');
+fs.mkdirSync(pastaResultados, { recursive: true });
 if (fs.existsSync(envPath)) {
   for (const linha of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
     const m = linha.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
@@ -273,7 +275,7 @@ async function rodarGravacao(niveis, duracaoSeg) {
     );
   }
 
-  const arquivo = path.join(__dirname, 'benchmark-gravacao.json');
+  const arquivo = path.join(pastaResultados, 'benchmark-gravacao.json');
   fs.writeFileSync(arquivo, JSON.stringify({ executadoEm: new Date().toISOString(), resumo }, null, 2));
   console.log(`\nResultado salvo em: ${arquivo}`);
 }
@@ -335,7 +337,7 @@ async function rodarEscala(alvos, paralelo, repeticoes) {
     medicoes.push(await rodarReconstrucao(`~${eventosEstimados} eventos (alvo ${alvo})`, repeticoes));
   }
 
-  const arquivo = path.join(__dirname, 'benchmark-reconstrucao.json');
+  const arquivo = path.join(pastaResultados, 'benchmark-reconstrucao.json');
   fs.writeFileSync(arquivo, JSON.stringify({ executadoEm: new Date().toISOString(), medicoes }, null, 2));
   console.log(`\nResultado salvo em: ${arquivo}`);
 }
@@ -356,7 +358,7 @@ async function main() {
   if (modo === 'reconstrucao-atual') {
     const reps = Number(opts.repeticoes || 20);
     const res = await rodarReconstrucao('estado atual', reps);
-    const arquivo = path.join(__dirname, 'benchmark-reconstrucao-100.json');
+    const arquivo = path.join(pastaResultados, 'benchmark-reconstrucao-100.json');
     fs.writeFileSync(arquivo, JSON.stringify({ executadoEm: new Date().toISOString(), ...res }, null, 2));
     console.log(`\nResultado salvo em: ${arquivo}`);
     return;

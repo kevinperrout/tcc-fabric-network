@@ -1,7 +1,7 @@
 /**
  * Portal de Transparência e Auditoria da Fila de Transplantes (SNT)
  * Camada de Event Sourcing & Hyperledger Fabric 2.5 LTS
- * TCC 2 — CEFET/RJ Campus Nova Friburgo
+ * TCC 2 — UFCIRJ - Campus Nova Friburgo
  * Autores: Kevin Perrout & Vinicius Maçulo
  * Versão: 1.2 (Posição Derivada por Tempo de Espera & Fallback HMAC Puro)
  */

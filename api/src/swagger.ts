@@ -5,7 +5,7 @@ export const especificacaoSwagger = {
     title: 'API SNT-Fabric — Camada de Rastreabilidade e Auditoria',
     version: '1.5.0',
     description: `
-**Trabalho de Conclusão de Curso (TCC 2) — Sistemas de Informação (CEFET/RJ)**  
+**Trabalho de Conclusão de Curso (TCC 2) — Sistemas de Informação (UFCIRJ - Campus Nova Friburgo)**  
 **Autores:** Kevin Perrout & Vinicius Maçulo  
 **Orientador:** Prof. Nilson Mori Lazarin  
 

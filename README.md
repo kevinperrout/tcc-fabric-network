@@ -2,13 +2,13 @@
 [![Swagger](https://img.shields.io/badge/Swagger-OpenAPI_3.0-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](http://localhost:3000/api-docs)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-22_LTS-5FA04E?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![Docker](https://img.shields.io/badge/Docker-WSL2_Ubuntu_24.04-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
+[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 
 # Rastreabilidade e Auditoria do SNT com Hyperledger Fabric
 
 > Camada complementar baseada em Event Sourcing e blockchain permissionada (Hyperledger Fabric 2.5 LTS) para prover transparência, imutabilidade e auditoria temporal à lista de espera de transplantes do Sistema Nacional de Transplantes (SNT).
 
-Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **CEFET/RJ (Campus Nova Friburgo)**.  
+Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **UFCIRJ - Campus Nova Friburgo** *(antigo CEFET/RJ)*.  
 **Orientador:** Prof. Nilson Mori Lazarin
 
 ---
@@ -19,7 +19,7 @@ Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **CEFET/RJ
 - **Rede Permissionada:** Três organizações consorciadas no canal `lista-espera`: CetRjMSP (CET-RJ), CetSpMSP (CET-SP) e SntMSP (SNT Nacional como auditor), num orderer da organização de infraestrutura do CEFET (CefetMSP).
 - **Privacidade e LGPD:** Pacientes identificados exclusivamente por pseudônimos criptográficos (HMAC-SHA256). Dados pessoais sensíveis não trafegam e não são gravados na blockchain.
 - **Consultas Temporais Determinísticas:** Reconstrução do estado exato da lista e da posição do paciente em qualquer data passada via consultas de histórico.
-- **Portal de Auditoria e Transparência:** Interface web com auditoria temporal, filtro dinâmico por CET (`GET /cets`), filtro por órgão, busca direta por RGCT ou pseudônimo e botão de cópia rápida.
+- **Portal de Auditoria e Transparência:** Interface web com auditoria temporal (incluindo navegação `‹` / `›` entre movimentações), filtro dinâmico por CET (`GET /cets`), filtro por órgão, busca direta por RGCT ou pseudônimo e botão **Ver na blockchain**.
 - **Governança de CETs no Ledger:** O administrador do SNT (`Admin@snt`) credencia e descredencia organizações CET diretamente na blockchain (`CredenciarCet` / `DescredenciarCet`), sem alterar código-fonte.
 - **Política de Endosso:** Transações de gravação exigem validação e endosso mandatório do SNT e de uma CET configurada em `POLITICA_ENDOSSO` (inicialmente `AND('SntMSP.peer', OR('CetRjMSP.peer','CetSpMSP.peer'))`).
 - **Integração Não-Invasiva:** Atua como camada auxiliar receptora das movimentações já registradas pelo sistema legado do SNT.
@@ -59,13 +59,25 @@ Trabalho de Conclusão de Curso (TCC) em Sistemas de Informação — **CEFET/RJ
 
 ```text
 tcc-fabric-network/
-├── api/            # API REST em Express/TypeScript e integracao Fabric Gateway
-├── simulador/      # Simulador de eventos de movimentacao do SNT
-├── portal/         # Interface web para consulta publica de pacientes e lista
-├── rede/           # Scripts da rede Fabric: rede comum do CEFET (CA e orderer) e projetos (ver rede/README.md)
-├── chaincode/      # Smart contract de movimentacao em TypeScript
-└── docs/           # Contrato de interfaces (contrato.md) e Coleção Postman (postman_collection.json)
+├── rede/           # Scripts da rede Fabric reutilizável da instituição e dos projetos (ver rede/README.md e rede/COMANDOS.md)
+├── chaincode/      # Smart contract movimentacao em TypeScript e testes unitários (ver chaincode/movimentacao/README.md)
+├── api/            # API REST em Express/TypeScript, Fabric Gateway e testes unitários (ver api/README.md)
+├── simulador/      # Simulador de 100 movimentações fictícias do SNT (ver simulador/README.md)
+├── portal/         # Interface web pública para consulta individual, lista por órgão e gerador HMAC (ver portal/README.md)
+├── docs/           # Contrato de dados e interfaces (contrato.md) e coleção Postman (postman_collection.json)
+├── testes/         # Scripts de concorrência e benchmark de desempenho + guia de execução (ver testes/README.md)
+├── resultados/     # Resumo dos experimentos executados nas VMs da instituição (ver resultados/README.md)
+├── credenciar-cet.sh           # Script para credenciar, listar e descredenciar CETs no ledger (Admin@snt)
+├── setup.sh                    # Provisionamento inicial do ambiente Linux/Docker
+└── docker-compose*.yml         # Composição da aplicação (modo memória e modo Fabric real)
 ```
+
+### Guias rápidos por pasta
+
+- **Preparação e operação da rede:** [`rede/README.md`](rede/README.md) e [`rede/COMANDOS.md`](rede/COMANDOS.md)
+- **Contrato de dados, chaves e erros:** [`docs/contrato.md`](docs/contrato.md) e [`chaincode/movimentacao/README.md`](chaincode/movimentacao/README.md)
+- **Aplicação (API, simulador e portal):** [`api/README.md`](api/README.md), [`simulador/README.md`](simulador/README.md) e [`portal/README.md`](portal/README.md)
+- **Testes e resultados:** [`testes/README.md`](testes/README.md), [`docs/postman_collection.json`](docs/postman_collection.json) e [`resultados/README.md`](resultados/README.md)
 
 ### Divisão de Responsabilidades
 
@@ -82,7 +94,7 @@ tcc-fabric-network/
 
 ## Requisitos de Ambiente
 
-- **Linux / WSL 2** (Ubuntu 22.04 / 24.04 LTS ou Debian 12)
+- **Linux / WSL 2** (Debian 13 nas máquinas da instituição ou Ubuntu 22.04 / 24.04 LTS)
 - **Docker e Docker Compose** (instalados automaticamente via `setup.sh`)
 - **Node.js** (v22 LTS) e **npm**
 - **Hyperledger Fabric** v2.5.16 LTS e **Fabric CA** v1.5.15
@@ -111,7 +123,7 @@ chmod +x setup.sh
 6. **Configuração de Ambiente:** Cria os arquivos `.env` em `api/` e `simulador/` a partir dos arquivos `.env.exemplo`.
 7. **Build dos Contêineres:** Compila as imagens Docker da API REST (com o Portal embutido) e do Simulador.
 
-> **Dica:** Se o servidor também for hospedar a rede Fabric (nós peers e orderer da Pessoa A), passe o parâmetro `./setup.sh --fabric` para baixar adicionalmente os binários do Fabric 2.5.16 e as imagens oficiais.
+> **Dica:** Se o servidor também for hospedar a rede Fabric (CAs, peers e orderer), passe o parâmetro `./setup.sh --fabric` para baixar adicionalmente os binários do Fabric 2.5.16 e as imagens oficiais.
 
 ---
 
@@ -348,13 +360,21 @@ npm test
 npm run build
 ```
 
-### 4. Teste de Concorrência
+### 4. Testes de Concorrência e Desempenho
 
-Com a API em execução (`http://localhost:3000`), simula quatro operadores (`CET-RJ` e `CET-SP`) enviando requisições simultâneas, incluindo disputa sobre o mesmo paciente:
+Os scripts de carga e medição ficam em [`testes/`](testes/README.md) e gravam os arquivos JSON de saída em [`resultados/`](resultados/README.md):
 
 ```bash
-node testar-concorrencia.js
+# Concorrência com 4 operadores simultâneos (CET-RJ e CET-SP)
+node testes/testar-concorrencia.js
+
+# Benchmark de reconstrução (estado atual), curva de gravação (1 a 50 remetentes) e escala de leitura
+node testes/benchmark-desempenho.js reconstrucao-atual
+node testes/benchmark-desempenho.js gravacao --niveis=1,5,10,20,30,50 --duracao=20
+node testes/benchmark-desempenho.js escala --alvos=4545,13545 --paralelo=20
 ```
+
+Os resultados medidos nas máquinas da instituição estão consolidados em [`resultados/README.md`](resultados/README.md).
 
 ---
 
@@ -390,5 +410,5 @@ A especificação completa está documentada em `docs/contrato.md` e no Swagger 
 
 - [**Kevin Perrout**](https://github.com/kevinperrout)
 - [**Vinicius Maçulo**](https://github.com/viniciusmaculo)
-- **Instituição:** CEFET/RJ - Campus Nova Friburgo
+- **Instituição:** UFCIRJ - Campus Nova Friburgo *(antigo CEFET/RJ)*
 - **Curso:** Bacharelado em Sistemas de Informação

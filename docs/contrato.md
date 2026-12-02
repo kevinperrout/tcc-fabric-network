@@ -2,8 +2,8 @@
 
 > **Documento Oficial de Integração entre Camadas**  
 > **Versão:** 1.5 (Credenciamento dinâmico de CETs no ledger pelo administrador do SNT) — 17/11/2026  
-> **Pessoa A (Vinicius Maçulo):** Rede Hyperledger Fabric e Chaincode `movimentacao`  
-> **Pessoa B (Kevin Perrout):** API REST, Simulador do SNT e Portal de Consulta Pública  
+> **Rede Hyperledger Fabric e Chaincode `movimentacao`:** Vinicius Maçulo  
+> **API REST, Simulador do SNT e Portal de Consulta Pública:** Kevin Perrout  
 >
 > *Nota: Qualquer alteração neste contrato precisa ser combinada e aprovada por ambas as partes.*
 
@@ -68,7 +68,7 @@ Na nossa Prova de Conceito (PoC), a posição pública não é mais enviada exte
 
 ---
 
-## 3. Funções do Chaincode `movimentacao` (Camada da Pessoa A)
+## 3. Funções do Chaincode `movimentacao`
 
 O chaincode roda dentro dos peers do Fabric e é invocado pela API por meio do Fabric Gateway SDK.
 
@@ -144,7 +144,7 @@ A API consome esse array e o envelopa na resposta com `{ dataConsulta, totalPaci
 
 ---
 
-## 4. Endpoints da API REST (Camada da Pessoa B)
+## 4. Endpoints da API REST
 
 A API é a porta de entrada externa HTTP. Ela autentica a CET de origem, valida os dados e chama o chaincode.
 

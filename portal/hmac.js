@@ -1,6 +1,6 @@
 /**
  * Implementacao Pura de HMAC-SHA256 em JavaScript (FIPS PUB 180-4 e RFC 2104)
- * Desenvolvida para o TCC 2 — CEFET/RJ (Kevin Perrout & Vinicius Maçulo)
+ * Desenvolvida para o TCC 2 — UFCIRJ - Campus Nova Friburgo (Kevin Perrout & Vinicius Maçulo)
  * Permite calculo de pseudonimos mesmo em contextos nao seguros (HTTP / IP do servidor)
  * onde window.crypto.subtle e bloqueado pelos navegadores.
  */

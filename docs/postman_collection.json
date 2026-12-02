@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "92afd57d-f454-44d0-918f-f3d333cf0e5a",
     "name": "SNT - Eventos (Fabric)",
-    "description": "Coleção completa de endpoints da API SNT-Fabric (Contrato v1.5, Fase 2 & TCC 2 — CEFET/RJ). Inclui ingestão de movimentações com HMAC, consultas públicas do World State (incluindo GET /cets), todas as rotas de auditoria na blockchain (JSON e bytes .pb) e suíte de testes de regras de integridade.",
+    "description": "Coleção completa de endpoints da API SNT-Fabric (Contrato v1.5, TCC 2 — UFCIRJ - Campus Nova Friburgo). Inclui ingestão de movimentações com HMAC, consultas públicas do World State (incluindo GET /cets), todas as rotas de auditoria na blockchain (JSON e bytes .pb) e suíte de testes de regras de integridade.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [

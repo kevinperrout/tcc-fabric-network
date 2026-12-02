@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Script de Instalacao e Preparacao do Ambiente — TCC 2 (CEFET/RJ)
+# Script de Instalacao e Preparacao do Ambiente — TCC 2 (UFCIRJ - Campus Nova Friburgo)
 # Projeto: Rastreabilidade e Auditoria do SNT com Hyperledger Fabric
 # Autores: Kevin Perrout & Vinicius Maçulo
 # ==============================================================================

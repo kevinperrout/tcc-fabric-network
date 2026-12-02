@@ -5,8 +5,8 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-// Carrega .env da raiz se existir (sem depender de pacotes externos)
-const envPath = path.join(__dirname, '.env');
+// Carrega .env da raiz do repositório se existir (sem depender de pacotes externos)
+const envPath = path.join(__dirname, '..', '.env');
 if (fs.existsSync(envPath)) {
   for (const linha of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
     const m = linha.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
